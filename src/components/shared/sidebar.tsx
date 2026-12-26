@@ -147,7 +147,7 @@ export function Sidebar({ nav, items = [] }: SidebarProps) {
   return (
     <>
       {/* Outside <aside>: its translate transform would contain a fixed overlay. */}
-      <BrandIntro />
+      {process.env.NEXT_PUBLIC_BRAND_INTRO === 'on' && <BrandIntro />}
       {/* Mobile backdrop */}
       {mobileNavOpen && (
         <div

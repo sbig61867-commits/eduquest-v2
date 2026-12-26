@@ -37,7 +37,8 @@ export async function POST(request: Request) {
   const admin = createAdminClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
     auth: { autoRefreshToken: false, persistSession: false },
   })
-  const { data: member } = await admin.from('users').select('id, email').eq('member_code', code).maybeSingle()
+  const { data: member, error: lookupError } = await admin.from('users').select('id, email').eq('member_code', code).maybeSingle()
+  if (lookupError) return NextResponse.json(await apiErr('unexpected'), { status: 503 })
   if (!member) return NextResponse.json({ ...(await apiErr('invalidLogin')) }, { status: 401 })
 
   // The auth email is the source of truth (public.users.email is a copy).
@@ -47,6 +48,10 @@ export async function POST(request: Request) {
 
   const supabase = await createClient()
   const { data, error } = await supabase.auth.signInWithPassword({ email, password })
+  if (error?.status === 429) return NextResponse.json(await apiErr('rateLimited'), { status: 429 })
+  if (error && (error.status === 0 || (error.status ?? 0) >= 500)) {
+    return NextResponse.json(await apiErr('unexpected'), { status: 503 })
+  }
   if (error || !data.user) return NextResponse.json({ ...(await apiErr('invalidLogin')) }, { status: 401 })
 
   return NextResponse.json({

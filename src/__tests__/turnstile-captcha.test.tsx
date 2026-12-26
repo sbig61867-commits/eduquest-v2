@@ -162,15 +162,16 @@ describe('<Turnstile />', () => {
 describe('POST /api/auth/login-id', () => {
   const state = {
     signIn: [] as unknown[],
-    signInError: null as null | { code?: string; message: string },
+    lookupFailed: false,
+    signInError: null as null | { status?: number; code?: string; message: string },
   }
 
   beforeEach(() => {
     vi.resetModules()
-    state.signIn = []; state.signInError = null
+    state.signIn = []; state.signInError = null; state.lookupFailed = false
     vi.doMock('@supabase/supabase-js', () => ({
       createClient: () => ({
-        from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { id: 'u1', email: 'QOU-S48203917' } }) }) }) }),
+        from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => state.lookupFailed ? { data: null, error: { message: 'offline' } } : ({ data: { id: 'u1', email: 'QOU-S48203917' } }) }) }) }),
         auth: { admin: { getUserById: async () => ({ data: { user: { email: 'u1@no-email.invalid' } } }) } },
       }),
     }))
@@ -226,6 +227,20 @@ describe('POST /api/auth/login-id', () => {
   it('never forwards the token to Supabase (its own CAPTCHA stays off)', async () => {
     await call({ code: 'QOU-S48203917', password: 'pw', captchaToken: 'good' })
     expect(state.signIn).toEqual([{ email: 'u1@no-email.invalid', password: 'pw' }])
+  })
+
+  it('reports lookup outages without attempting authentication', async () => {
+    state.lookupFailed = true
+    const res = await call({ code: 'QOU-S48203917', password: 'pw' })
+    expect(res.status).toBe(503)
+    expect(state.signIn).toEqual([])
+  })
+
+  it.each([[429, 429], [0, 503], [502, 503]])('handles upstream status %i', async (status, expected) => {
+    state.signInError = { status, message: 'upstream error' }
+    const res = await call({ code: 'QOU-S48203917', password: 'pw' })
+    expect(res.status).toBe(expected)
+    expect(await res.text()).not.toContain('upstream error')
   })
 
   it('a wrong password is still the generic login error', async () => {

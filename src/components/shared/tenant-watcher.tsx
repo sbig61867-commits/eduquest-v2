@@ -41,7 +41,7 @@ export function TenantWatcher() {
         if (res.status === 401) return // no session yet — leave it to the proxy
         if (!res.ok) return             // transient error — try again next tick
         const data = await res.json() as { ok: boolean; reason?: string }
-        if (!data.ok) {
+        if (!stopped && data.ok === false) {
           stopped = true
           await signOutAndLeave(`/login?reason=${encodeURIComponent(data.reason ?? 'suspended')}`)
         }
@@ -51,8 +51,12 @@ export function TenantWatcher() {
     }
 
     // Once shortly after mount, so a page refresh still kicks a suspended user.
-    const first = window.setTimeout(check, FIRST_CHECK_DELAY_MS)
-    const id = window.setInterval(check, POLL_INTERVAL_MS)
+    // Keep the same offset on later polls so a class never re-synchronizes.
+    let id: number | undefined
+    const first = window.setTimeout(() => {
+      void check()
+      id = window.setInterval(check, POLL_INTERVAL_MS)
+    }, FIRST_CHECK_DELAY_MS + Math.floor(Math.random() * 6_000))
     const onFocus = () => check()
     window.addEventListener('focus', onFocus)
     document.addEventListener('visibilitychange', onFocus)
