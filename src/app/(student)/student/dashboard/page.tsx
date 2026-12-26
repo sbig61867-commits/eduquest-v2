@@ -20,25 +20,29 @@ export default async function StudentDashboard() {
   const supabase = await createClient()
   const user = await getAuthUser(supabase)
 
-  // Same scoping as /student/lessons: published lessons in the student's active groups only
-  // (an archived group — is_active = false — is hidden from students; its membership stays).
-  const { data: groupRows } = await supabase
-    .from('group_students')
-    .select('group_id, groups!inner(is_active)')
-    .eq('student_id', user?.id ?? '')
-    .eq('groups.is_active', true)
-  const groupIds = (groupRows ?? []).map(r => r.group_id)
-
-  const [{ data: recentLessons, count: lessonCount }, { data: examRows }, { count: submissions }, { data: grades }, { data: announcementRows }] = await Promise.all([
-    groupIds.length === 0
-      ? Promise.resolve({ data: [], count: 0 } as { data: LessonRow[]; count: number })
+  // Only lessons depend on group membership. Start independent reads immediately.
+  async function loadRecentLessons() {
+    // Same scoping as /student/lessons: published lessons in the student's active groups only
+    // (an archived group — is_active = false — is hidden from students; its membership stays).
+    const { data: groupRows } = await supabase
+      .from('group_students')
+      .select('group_id, groups!inner(is_active)')
+      .eq('student_id', user?.id ?? '')
+      .eq('groups.is_active', true)
+    const groupIds = (groupRows ?? []).map(r => r.group_id)
+    return groupIds.length === 0
+      ? { data: [] as LessonRow[], count: 0 }
       : supabase
           .from('lessons')
           .select('id, title, created_at, groups(name)', { count: 'exact' })
           .eq('is_published', true)
           .in('group_id', groupIds)
           .order('created_at', { ascending: false })
-          .limit(5),
+          .limit(5)
+  }
+
+  const [{ data: recentLessons, count: lessonCount }, { data: examRows }, { count: submissions }, { data: grades }, { data: announcementRows }] = await Promise.all([
+    loadRecentLessons(),
     // Students have no direct exams SELECT; count enrolled exams via the list.
     loadStudentExamList(supabase),
     supabase.from('exam_submissions').select('*', { count: 'exact', head: true }).eq('student_id', user?.id ?? ''),

@@ -34,12 +34,18 @@ export function NotificationBell() {
   )
   const ref = useRef<HTMLDivElement>(null)
 
+  const inFlight = useRef(false)
+  const opened = useRef(false)
+
   async function load() {
+    if (inFlight.current) return
+    inFlight.current = true
     setLoading(true)
     try {
-      const res = await fetch('/api/notifications')
+      const res = await fetch('/api/notifications', { signal: AbortSignal.timeout(20_000) })
       if (res.ok) setItems((await res.json()).notifications ?? [])
     } catch { /* ignore */ }
+    inFlight.current = false
     setLoading(false)
   }
 
@@ -49,13 +55,16 @@ export function NotificationBell() {
     // First badge load waits until the page itself has loaded, so it never
     // competes with the page's own requests (on the student dashboard it runs
     // many of the same queries).
-    const first = setTimeout(load, 2500)
-    // Refresh the badge every 5 minutes, and not for a tab nobody is looking
-    // at. Each refresh runs several queries (for a student: memberships,
-    // lessons, exams, results), so once a minute per open tab was the largest
-    // steady load on the database. Opening the bell always loads fresh.
-    const t = setInterval(() => { if (document.visibilityState === 'visible') load() }, 5 * 60_000)
-    return () => { clearTimeout(first); clearInterval(t) }
+    // Spread both the initial and recurring reads over the same window.
+    let interval: ReturnType<typeof setInterval> | undefined
+    const refresh = () => {
+      if (document.visibilityState === 'visible') void load()
+    }
+    const first = setTimeout(() => {
+      if (!opened.current) void load()
+      interval = setInterval(refresh, 5 * 60_000)
+    }, 2500 + Math.floor(Math.random() * 10_000))
+    return () => { clearTimeout(first); clearInterval(interval) }
   }, [])
 
   // Close on outside click.
@@ -72,6 +81,7 @@ export function NotificationBell() {
     const next = !open
     setOpen(next)
     if (next) {
+      opened.current = true
       load()
       const now = Date.now()
       localStorage.setItem(SEEN_KEY, String(now))

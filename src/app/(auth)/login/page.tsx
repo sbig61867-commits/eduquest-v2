@@ -148,15 +148,17 @@ function LoginForm() {
   async function handleGoogleSignIn() {
     setError('')
     setGoogleLoading(true)
-    const { error: oauthError } = await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: { redirectTo: `${window.location.origin}/auth/callback` },
-    })
-    if (oauthError) {
+    try {
+      const { error: oauthError } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: { redirectTo: `${window.location.origin}/auth/callback` },
+      })
+      if (!oauthError) return
       setError(oauthError.message)
-      setGoogleLoading(false)
+    } catch {
+      setError(t('errors.auth_callback_failed'))
     }
-    // On success the browser is redirected to Google — no further action here.
+    setGoogleLoading(false)
   }
 
   async function handleLogin(e: React.FormEvent) {
@@ -166,6 +168,16 @@ function LoginForm() {
     setLoading(true)
     setError('')
 
+    try {
+      await signIn()
+    } catch {
+      setError(t('errors.auth_callback_failed'))
+      submitting.current = false
+      setLoading(false)
+    }
+  }
+
+  async function signIn() {
     // A member ID (QOU-S48203917) is resolved and signed in on the server;
     // anything else is an email, signed in directly.
     if (isMemberCode(email)) {
@@ -174,11 +186,12 @@ function LoginForm() {
       const captchaToken = await captcha.current?.take()
       const res = await fetch('/api/auth/login-id', {
         method: 'POST',
+        signal: AbortSignal.timeout(20_000),
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ code: normalizeMemberCode(email), password, captchaToken }),
       })
-      const body = await res.json().catch(() => ({}))
-      if (!res.ok) { setError(body.error ?? t('errors.default')); submitting.current = false; setLoading(false); return }
+      const body = await res.json()
+      if (!res.ok) { setError(body.error ?? t('errors.auth_callback_failed')); submitting.current = false; setLoading(false); return }
       // A full load, so the browser client picks up the cookies the server set.
       window.location.replace(body.mustChangePassword ? '/change-password' : body.role ? getRoleDashboardPath(body.role as Role) : '/login')
       return
@@ -213,7 +226,7 @@ function LoginForm() {
         router.replace(getRoleDashboardPath(role))
         return
       }
-      setError(t('errors.default'))
+      setError(t('errors.auth_callback_failed'))
     }
 
     submitting.current = false; setLoading(false)
