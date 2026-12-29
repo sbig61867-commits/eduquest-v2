@@ -10,6 +10,7 @@ import { useAuthStore } from '@/stores/auth-store'
 import { signOutAndLeave } from '@/lib/sign-out'
 import { BrandMark } from './brand-mark'
 import { BrandIntro } from './brand-intro'
+import { useHasLoginIntro } from './login-intro'
 import { useTranslations, useLocale } from 'next-intl'
 import type { Locale } from '@/i18n/config'
 import { getTerms, type Terms } from '@/lib/terminology'
@@ -44,6 +45,7 @@ interface SidebarProps {
 }
 
 export function Sidebar({ nav, items = [] }: SidebarProps) {
+  const hasLoginIntro = useHasLoginIntro()
   const t = useTranslations('common.actions')
   const tNav = useTranslations('common.nav')
   const locale = useLocale() as Locale
@@ -147,7 +149,7 @@ export function Sidebar({ nav, items = [] }: SidebarProps) {
   return (
     <>
       {/* Outside <aside>: its translate transform would contain a fixed overlay. */}
-      {process.env.NEXT_PUBLIC_BRAND_INTRO === 'on' && <BrandIntro />}
+      {process.env.NEXT_PUBLIC_BRAND_INTRO === 'on' && !hasLoginIntro && <BrandIntro />}
       {/* Mobile backdrop */}
       {mobileNavOpen && (
         <div

@@ -31,7 +31,6 @@ export interface PlayerItem {
   id: string
   type: string
   title: string
-  body: string
   /** quiz / task items: the exam row they run on (unit_items.content.exam_id). */
   examId?: string | null
   /** video items: the link the teacher pasted (unit_items.content.video_url). */
@@ -319,9 +318,7 @@ export function CoursePlayerClient({
             />
           )}
 
-          {current.item.body.trim()
-            ? <LessonView key={current.item.id} content={current.item.body} title={current.item.title} itemId={current.item.id} />
-            : !isAssessment && current.item.type !== 'video' && <p className="text-[13px] text-fg-muted">{t('noContent')}</p>}
+          <CourseItemBody key={current.item.id} item={current.item} />
 
           {/* Section navigation */}
           <div className="flex flex-wrap items-center gap-3 mt-8 pt-5 border-t border-border">
@@ -478,4 +475,35 @@ function AssessmentPanel({ kind, assessment, onStart }: {
       )}
     </div>
   )
+}
+
+export function CourseItemBody({ item }: { item: PlayerItem }) {
+  const t = useTranslations('student.player')
+  const common = useTranslations('common')
+  const [body, setBody] = useState<string | null>(null)
+  const [failed, setFailed] = useState(false)
+  const [attempt, retry] = useState(0)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    async function read() {
+      const { data, error } = await createClient().from('unit_items')
+        .select('body:content->>body').eq('id', item.id).eq('is_published', true)
+        .abortSignal(controller.signal).single()
+      if (controller.signal.aborted) return
+      if (error || !data) setFailed(true)
+      else setBody(typeof data.body === 'string' ? data.body : '')
+    }
+    void read().catch(() => { if (!controller.signal.aborted) setFailed(true) })
+    return () => controller.abort()
+  }, [item.id, attempt])
+
+  if (failed) return (
+    <Button variant="secondary" onClick={() => { setFailed(false); retry(n => n + 1) }}>
+      {common('actions.retry')}
+    </Button>
+  )
+  if (body === null) return <p role="status">{common('state.loading')}</p>
+  if (body.trim()) return <LessonView content={body} title={item.title} itemId={item.id} />
+  return !item.examId && item.type !== 'video' && <p className="text-[13px] text-fg-muted">{t('noContent')}</p>
 }

@@ -25,16 +25,20 @@ const GROUPS_URL    = '/teacher/groups'
 const DASHBOARD_URL = '/teacher/dashboard'
 
 async function login(page: Page) {
+  // The test uses English labels even if the test institution defaults to Arabic.
+  await page.context().addCookies([{ name: 'eq_locale', value: 'en', url: new URL('/login', test.info().project.use.baseURL).origin }])
   await page.goto('/login')
   // Wait for Suspense boundary to resolve (LoginForm uses useSearchParams)
   await page.waitForSelector('input[type="password"]', { timeout: 30_000 })
-  await page.locator('input[type="email"]').fill(TEACHER_EMAIL)
+  await expect(page.locator('button[type="submit"]')).toBeEnabled()
+  await page.locator('input[autocomplete="username"]').fill(TEACHER_EMAIL)
   await page.locator('input[type="password"]').fill(TEACHER_PASS)
   await page.locator('button[type="submit"]').click()
   await page.waitForURL(`**${DASHBOARD_URL}`, { timeout: 60_000 })
 }
 
 test.describe('Groups — router cache invalidation', () => {
+  test.describe.configure({ mode: 'serial' })
   test.skip(!TEACHER_EMAIL || !TEACHER_PASS, 'set E2E_TEACHER_EMAIL / E2E_TEACHER_PASSWORD')
   // stamp is evaluated once per run — shared across all tests in the suite
   const stamp      = Date.now()
@@ -42,14 +46,13 @@ test.describe('Groups — router cache invalidation', () => {
   const editedName = `E2E-Edited-${stamp}`
 
   async function navToGroups(page: Page) {
-    await page.goto(GROUPS_URL)
+    await page.locator('a[href="/teacher/groups"]:visible').first().click()
     await page.waitForURL(`**${GROUPS_URL}`, { timeout: 20_000 })
-    // networkidle ensures React has fully hydrated (event handlers attached)
-    await page.waitForLoadState('networkidle')
+    await expect(page.getByRole('button', { name: 'New Group' })).toBeVisible({ timeout: 20_000 })
   }
 
   async function navAway(page: Page) {
-    await page.goto(DASHBOARD_URL)
+    await page.locator('a[href="/teacher/dashboard"]:visible').first().click()
     await page.waitForURL(`**${DASHBOARD_URL}`, { timeout: 20_000 })
   }
 
@@ -122,8 +125,8 @@ test.describe('Groups — router cache invalidation', () => {
 
     // Delete button: 3rd button in card (index 2) — pencil=0, archive=1, trash=2
     // .last() would select "Manage Students" (index 3) — avoid it
-    page.once('dialog', dialog => dialog.accept())
     await card.locator('button').nth(2).click()
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Confirm', exact: true }).click()
 
     // Optimistic removal — scoped locator avoids strict-mode violation
     await expect(page.locator(`div.rounded-xl:has-text("${editedName}")`))

@@ -2286,12 +2286,209 @@ BEGIN
 END $$;
 
 -- ============================================================
--- Notifications feed (P-08) — supabase/notifications_feed_migration.sql
--- get_my_notifications(): the header bell's sections in one read for
--- /api/notifications (student / teacher / university_admin / super_admin;
--- any other role gets {}). SECURITY INVOKER (RLS applies), same bounds as
--- the per-table reads it replaces; no score rule in SQL (isScoreVisible).
--- ============================================================
+-- anon holds SELECT only on public tables (RLS decides the rows); every write,
+-- TRUNCATE, REFERENCES, TRIGGER and MAINTAIN privilege is revoked. Pre-auth writes
+-- go through the service-role client. Only the tables created in this file are
+-- listed; anon_table_write_lockdown_migration.sql covers all 32 (the others are
+-- created by their own migrations).
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER, MAINTAIN ON
+  public.attendance_records,
+  public.attendance_sessions,
+  public.exam_appeals,
+  public.exam_submissions,
+  public.exams,
+  public.feature_flags,
+  public.grades,
+  public.group_students,
+  public.groups,
+  public.lessons,
+  public.platform_settings,
+  public.request_messages,
+  public.schedule_slots,
+  public.schedules,
+  public.staff_requests,
+  public.survey_responses,
+  public.surveys,
+  public.tenants,
+  public.users
+FROM anon;
+
+-- Tables postgres creates in public from here on give anon SELECT only (no
+-- write/TRUNCATE/REFERENCES/TRIGGER/MAINTAIN). See anon_default_privileges_migration.sql.
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
+  REVOKE INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER, MAINTAIN ON TABLES FROM anon;
+
+-- Signed-in callers may UPDATE only full_name and locale on users (the two
+-- columns the app writes through a session); RLS still decides which rows.
+-- Every other users write is service_role or a SECURITY DEFINER function.
+-- See users_column_update_lockdown_migration.sql.
+REVOKE UPDATE ON public.users FROM authenticated;
+GRANT UPDATE (full_name, locale) ON public.users TO authenticated;
+
+-- Apply after student_exam_list_migration.sql and the grading migrations.
+-- Students cannot read exams directly. Limit privileged reads to the same
+-- roster as get_student_exam_list, with metadata for at most 20 candidates.
+CREATE SCHEMA IF NOT EXISTS dashboard_internal;
+REVOKE ALL ON SCHEMA dashboard_internal FROM PUBLIC, anon;
+GRANT USAGE ON SCHEMA dashboard_internal TO authenticated;
+
+-- Compute once per exam version, including edits to the questions.
+CREATE OR REPLACE FUNCTION dashboard_internal.needs_manual(items jsonb)
+RETURNS boolean LANGUAGE sql IMMUTABLE SECURITY INVOKER
+SET search_path = pg_catalog, pg_temp
+AS $manual$
+  SELECT EXISTS (
+    SELECT 1 FROM jsonb_array_elements(
+      CASE WHEN jsonb_typeof(items) = 'array' THEN items ELSE '[]'::jsonb END
+    ) AS q WHERE COALESCE(q->>'type', '') NOT IN ('', 'mcq', 'true_false')
+  );
+$manual$;
+
+REVOKE ALL ON FUNCTION dashboard_internal.needs_manual(jsonb) FROM PUBLIC, anon;
+GRANT USAGE ON SCHEMA dashboard_internal TO service_role;
+GRANT EXECUTE ON FUNCTION dashboard_internal.needs_manual(jsonb) TO authenticated, service_role;
+
+ALTER TABLE public.exams ADD COLUMN IF NOT EXISTS dashboard_manual boolean
+  GENERATED ALWAYS AS (dashboard_internal.needs_manual(questions)) STORED;
+
+CREATE OR REPLACE FUNCTION dashboard_internal.exam_summary(candidate_ids uuid[])
+RETURNS TABLE(total bigint, id uuid, title text, type text, has_manual_questions boolean)
+LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $summary$
+  WITH viewer AS MATERIALIZED (
+    SELECT u.id, u.tenant_id FROM public.users u
+    WHERE u.id = auth.uid() AND u.role = 'student' AND u.is_active
+  ), eligible AS MATERIALIZED (
+    SELECT e.id
+    FROM viewer v JOIN public.exams e ON e.tenant_id = v.tenant_id
+    LEFT JOIN public.groups g ON g.id = e.group_id
+    WHERE e.is_published AND e.deleted_at IS NULL
+      AND (e.group_id IS NULL OR (g.is_active AND g.deleted_at IS NULL))
+      AND (e.assigned_student_id IS NULL OR e.assigned_student_id = v.id)
+      AND (e.group_id IN (SELECT gs.group_id FROM public.group_students gs
+                          WHERE gs.student_id = (SELECT id FROM viewer))
+        OR e.course_id IN (SELECT ce.course_id FROM public.course_enrollments ce
+                           WHERE ce.student_id = (SELECT id FROM viewer)))
+  ), candidates AS MATERIALIZED (
+    SELECT e.id, e.title, e.type, e.dashboard_manual
+    FROM eligible a JOIN public.exams e ON e.id = a.id
+    WHERE a.id IN (SELECT unnest(candidate_ids) LIMIT 20)
+  )
+  SELECT counts.total, c.id, c.title, COALESCE(c.type, 'exam'),
+    c.dashboard_manual
+  FROM (SELECT count(*) AS total FROM eligible) counts
+  LEFT JOIN candidates c ON true;
+$summary$;
+
+REVOKE ALL ON FUNCTION dashboard_internal.exam_summary(uuid[]) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION dashboard_internal.exam_summary(uuid[]) TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.get_student_dashboard_summary()
+RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY INVOKER
+SET search_path = public, pg_temp
+AS $fn$
+DECLARE
+  uid_student uuid := auth.uid();
+  institution uuid := public.current_tenant_id();
+BEGIN
+  IF uid_student IS NULL OR institution IS NULL OR public.current_user_role() IS DISTINCT FROM 'student' THEN
+    RETURN NULL;
+  END IF;
+
+  RETURN (
+    WITH lessons AS (
+      SELECT l.id, l.title, l.created_at, g.name AS group_name, count(*) OVER () AS total
+      FROM public.lessons l
+      JOIN public.groups g ON g.id = l.group_id
+      WHERE l.is_published AND l.deleted_at IS NULL AND l.tenant_id = institution
+        AND g.tenant_id = institution AND g.is_active AND g.deleted_at IS NULL
+        AND EXISTS (SELECT 1 FROM public.group_students gs
+                    WHERE gs.student_id = uid_student AND gs.group_id = g.id)
+      ORDER BY l.created_at DESC, l.id
+      LIMIT 5
+    ), recent AS (
+      SELECT s.id, s.exam_id, s.score, s.max_score, s.grading_status, s.submitted_at
+      FROM public.exam_submissions s
+      WHERE s.student_id = uid_student AND s.tenant_id = institution AND s.score IS NOT NULL
+      ORDER BY s.submitted_at DESC, s.id
+      LIMIT 20
+    ), exams AS MATERIALIZED (
+      SELECT e.total, e.id, e.title, e.type, e.has_manual_questions
+      FROM dashboard_internal.exam_summary(ARRAY(SELECT exam_id FROM recent)) e
+    ), visible AS (
+      SELECT r.*, e.title, e.type, e.has_manual_questions
+      FROM recent r LEFT JOIN exams e ON e.id = r.exam_id
+      WHERE r.grading_status = 'published'
+         OR (e.type = 'exam' AND e.has_manual_questions IS FALSE)
+      ORDER BY r.submitted_at DESC, r.id
+      LIMIT 5
+    )
+    SELECT jsonb_build_object(
+      'survey', (SELECT jsonb_build_object('id', s.id, 'title', s.title, 'groupName', g.name)
+                 FROM public.surveys s
+                 JOIN public.groups g ON g.id = s.group_id
+                 JOIN public.group_students gs ON gs.group_id = g.id AND gs.student_id = uid_student
+                 WHERE s.tenant_id = institution AND g.tenant_id = institution
+                   AND s.is_open AND g.is_active AND g.deleted_at IS NULL
+                   AND NOT EXISTS (SELECT 1 FROM public.survey_responses sr
+                                   WHERE sr.survey_id = s.id AND sr.student_id = uid_student)
+                 ORDER BY s.created_at, s.id LIMIT 1),
+      'announcements', COALESCE((SELECT jsonb_agg(to_jsonb(a) - 'ordinality' ORDER BY a.ordinality)
+        FROM public.get_student_announcements() WITH ORDINALITY a), '[]'::jsonb),
+      'exams', (SELECT max(total) FROM exams),
+      'submissions', (SELECT count(*) FROM public.exam_submissions s
+                      WHERE s.student_id = uid_student AND s.tenant_id = institution),
+      'lessonCount', COALESCE((SELECT max(total) FROM lessons), 0),
+      'lessons', COALESCE((SELECT jsonb_agg(jsonb_build_object(
+        'id', id, 'title', title, 'created_at', created_at, 'groups', jsonb_build_object('name', group_name)
+      ) ORDER BY created_at DESC, id) FROM lessons), '[]'::jsonb),
+      'grades', COALESCE((SELECT jsonb_agg(to_jsonb(v) - 'submitted_at'
+        ORDER BY v.submitted_at DESC, v.id) FROM visible v), '[]'::jsonb)
+    )
+  );
+END;
+$fn$;
+
+REVOKE ALL ON FUNCTION public.get_student_dashboard_summary() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.get_student_dashboard_summary() TO authenticated;
+
+-- Apply after student_dashboard_summary_migration.sql. Roll back by restoring
+-- only get_my_notifications from archived_groups_student_surfaces_migration.sql
+-- before dropping dashboard_internal.bell_exams(uuid[]).
+-- Keep the same roster checks for both branches. Candidate IDs never grant access.
+CREATE OR REPLACE FUNCTION dashboard_internal.bell_exams(candidate_ids uuid[])
+RETURNS TABLE(id uuid, title text, created_at timestamptz, type text, has_manual_questions boolean)
+LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $bell$
+  WITH viewer AS MATERIALIZED (
+    SELECT u.id, u.tenant_id FROM public.users u
+    WHERE u.id = auth.uid() AND u.role = 'student' AND u.is_active
+  ), eligible AS NOT MATERIALIZED (
+    SELECT e.id, e.created_at
+    FROM viewer v JOIN public.exams e ON e.tenant_id = v.tenant_id
+    LEFT JOIN public.groups g ON g.id = e.group_id
+    WHERE e.is_published AND e.deleted_at IS NULL
+      AND (e.group_id IS NULL OR (g.is_active AND g.deleted_at IS NULL))
+      AND (e.assigned_student_id IS NULL OR e.assigned_student_id = v.id)
+      AND (e.group_id IN (SELECT gs.group_id FROM public.group_students gs
+                          WHERE gs.student_id = (SELECT id FROM viewer))
+        OR e.course_id IN (SELECT ce.course_id FROM public.course_enrollments ce
+                           WHERE ce.student_id = (SELECT id FROM viewer)))
+  ), wanted AS (
+    (SELECT a.id FROM eligible a ORDER BY a.created_at DESC, a.id LIMIT 8)
+    UNION
+    SELECT a.id FROM eligible a WHERE a.id IN (SELECT unnest(candidate_ids) LIMIT 20)
+  )
+  SELECT e.id, e.title, e.created_at, COALESCE(e.type, 'exam'), e.dashboard_manual
+  FROM wanted w JOIN public.exams e ON e.id = w.id;
+$bell$;
+
+REVOKE ALL ON FUNCTION dashboard_internal.bell_exams(uuid[]) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION dashboard_internal.bell_exams(uuid[]) TO authenticated;
+
 CREATE OR REPLACE FUNCTION public.get_my_notifications()
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -2310,12 +2507,7 @@ BEGIN
 
   IF v_role = 'student' THEN
     RETURN (
-      WITH list AS (
-        -- The student's exam list, in its own order (created_at DESC), read once inside the database.
-        SELECT l.id, l.title, l.created_at, l.type, l.has_manual_questions, l.ordinality AS ord
-        FROM public.get_student_exam_list() WITH ORDINALITY AS l
-      ),
-      lessons AS (
+      WITH lessons AS (
         SELECT les.id, les.title, les.created_at, gr.name AS group_name,
                row_number() OVER (ORDER BY les.created_at DESC) AS ord
         FROM public.lessons les
@@ -2325,13 +2517,17 @@ BEGIN
         ORDER BY les.created_at DESC
         LIMIT 8
       ),
-      grades AS (
+      grades AS MATERIALIZED (
         SELECT s.id, s.exam_id, s.score, s.max_score, s.submitted_at, s.grading_status,
                row_number() OVER (ORDER BY s.submitted_at DESC) AS ord
         FROM public.exam_submissions s
         WHERE s.student_id = v_uid AND s.score IS NOT NULL
         ORDER BY s.submitted_at DESC
         LIMIT 20
+      ),
+      list AS MATERIALIZED (
+        SELECT l.*, row_number() OVER (ORDER BY l.created_at DESC, l.id) AS ord
+        FROM dashboard_internal.bell_exams(ARRAY(SELECT exam_id FROM grades)) l
       )
       SELECT jsonb_build_object(
         'lessons', COALESCE((SELECT jsonb_agg(jsonb_build_object('id', id, 'title', title, 'created_at', created_at, 'group_name', group_name) ORDER BY ord) FROM lessons), '[]'::jsonb),
@@ -2430,41 +2626,154 @@ $fn$;
 REVOKE ALL ON FUNCTION public.get_my_notifications() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.get_my_notifications() TO authenticated;
 
--- anon holds SELECT only on public tables (RLS decides the rows); every write,
--- TRUNCATE, REFERENCES, TRIGGER and MAINTAIN privilege is revoked. Pre-auth writes
--- go through the service-role client. Only the tables created in this file are
--- listed; anon_table_write_lockdown_migration.sql covers all 32 (the others are
--- created by their own migrations).
-REVOKE INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER, MAINTAIN ON
-  public.attendance_records,
-  public.attendance_sessions,
-  public.exam_appeals,
-  public.exam_submissions,
-  public.exams,
-  public.feature_flags,
-  public.grades,
-  public.group_students,
-  public.groups,
-  public.lessons,
-  public.platform_settings,
-  public.request_messages,
-  public.schedule_slots,
-  public.schedules,
-  public.staff_requests,
-  public.survey_responses,
-  public.surveys,
-  public.tenants,
-  public.users
-FROM anon;
+-- Apply before deploying the student lessons page. One page has at most 50 lessons.
+CREATE INDEX IF NOT EXISTS idx_exams_lesson_id ON public.exams(lesson_id);
 
--- Tables postgres creates in public from here on give anon SELECT only (no
--- write/TRUNCATE/REFERENCES/TRIGGER/MAINTAIN). See anon_default_privileges_migration.sql.
-ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
-  REVOKE INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER, MAINTAIN ON TABLES FROM anon;
+CREATE OR REPLACE FUNCTION public.get_student_lesson_homework(lesson_ids uuid[], page_offset integer DEFAULT 0)
+RETURNS TABLE(id uuid, lesson_id uuid, title text, ends_at timestamptz, submitted boolean)
+LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $homework$
+  SELECT e.id, e.lesson_id, e.title, e.ends_at,
+         EXISTS (SELECT 1 FROM public.exam_submissions s
+                 WHERE s.student_id = u.id AND s.exam_id = e.id AND s.tenant_id = u.tenant_id)
+  FROM public.users u
+  JOIN public.lessons l ON l.tenant_id = u.tenant_id
+  JOIN public.groups lg ON lg.id = l.group_id AND lg.tenant_id = u.tenant_id
+  JOIN public.group_students m ON m.group_id = lg.id AND m.student_id = u.id
+  JOIN public.exams e ON e.lesson_id = l.id AND e.tenant_id = u.tenant_id
+  LEFT JOIN public.groups g ON g.id = e.group_id AND g.tenant_id = u.tenant_id
+  WHERE u.id = auth.uid() AND u.role = 'student' AND u.is_active
+    AND u.tenant_id = public.current_tenant_id()
+    AND cardinality(lesson_ids) BETWEEN 1 AND 50 AND l.id = ANY(lesson_ids)
+    AND l.is_published AND l.deleted_at IS NULL AND lg.is_active AND lg.deleted_at IS NULL
+    AND e.type = 'homework' AND e.is_published AND e.deleted_at IS NULL
+    AND (e.assigned_student_id IS NULL OR e.assigned_student_id = u.id)
+    AND (e.group_id IS NULL OR (g.is_active AND g.deleted_at IS NULL))
+    AND (EXISTS (SELECT 1 FROM public.group_students gs WHERE gs.student_id = u.id AND gs.group_id = e.group_id)
+      OR EXISTS (SELECT 1 FROM public.course_enrollments ce WHERE ce.student_id = u.id AND ce.course_id = e.course_id))
+  ORDER BY e.created_at DESC, e.id
+  LIMIT 101 OFFSET greatest(page_offset, 0);
+$homework$;
 
--- Signed-in callers may UPDATE only full_name and locale on users (the two
--- columns the app writes through a session); RLS still decides which rows.
--- Every other users write is service_role or a SECURITY DEFINER function.
--- See users_column_update_lockdown_migration.sql.
-REVOKE UPDATE ON public.users FROM authenticated;
-GRANT UPDATE (full_name, locale) ON public.users TO authenticated;
+REVOKE ALL ON FUNCTION public.get_student_lesson_homework(uuid[], integer) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.get_student_lesson_homework(uuid[], integer) TO authenticated;
+
+-- Student exam page only. Existing list consumers retain their own contract.
+CREATE OR REPLACE FUNCTION public.get_student_exam_cards(page_offset integer DEFAULT 0)
+RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $cards$
+  SELECT coalesce(jsonb_agg(card ORDER BY created_at DESC, id), '[]'::jsonb)
+  FROM (
+    SELECT e.id, e.created_at,
+      jsonb_build_object(
+        'id', e.id, 'title', e.title, 'type', coalesce(e.type, 'exam'),
+        'duration_minutes', e.duration_minutes, 'assigned_student_id', e.assigned_student_id,
+        'group_name', g.name, 'course_title', c.title,
+        'state', CASE WHEN s.id IS NULL OR s.status = 'in_progress' THEN 'available'
+                      WHEN r.exam_id IS NOT NULL THEN 'retake' ELSE 'completed' END
+      ) || CASE WHEN s.id IS NULL OR s.status = 'in_progress' OR r.exam_id IS NOT NULL THEN
+        jsonb_build_object('instructions', e.instructions, 'attachments', e.attachments,
+          'ends_at', e.ends_at, 'proctoring_enabled', e.proctoring_enabled,
+          'question_count', CASE WHEN jsonb_typeof(e.questions) = 'array'
+                                 THEN jsonb_array_length(e.questions) ELSE 0 END)
+      WHEN s.grading_status = 'published' THEN
+        jsonb_build_object('grading_status', 'published', 'score', s.score,
+                           'max_score', s.max_score, 'teacher_comment', s.teacher_comment)
+      ELSE jsonb_build_object('grading_status', 'pending') END AS card
+    FROM public.users u
+    JOIN public.exams e ON e.tenant_id = u.tenant_id
+    LEFT JOIN public.groups g ON g.id = e.group_id AND g.tenant_id = u.tenant_id
+    LEFT JOIN public.courses c ON c.id = e.course_id AND c.tenant_id = u.tenant_id
+    LEFT JOIN public.exam_submissions s ON s.exam_id = e.id AND s.student_id = u.id
+    LEFT JOIN public.exam_retake_permissions r ON r.exam_id = e.id AND r.student_id = u.id AND r.tenant_id = u.tenant_id
+    WHERE u.id = auth.uid() AND u.is_active AND u.role = 'student'
+      AND u.tenant_id = public.current_tenant_id()
+      AND (s.id IS NULL OR s.tenant_id = u.tenant_id)
+      AND e.is_published AND e.deleted_at IS NULL
+      AND (e.assigned_student_id IS NULL OR e.assigned_student_id = u.id)
+      AND (e.group_id IS NULL OR (g.is_active AND g.deleted_at IS NULL))
+      AND (EXISTS (SELECT 1 FROM public.group_students gs WHERE gs.group_id = g.id AND gs.student_id = u.id)
+        OR EXISTS (SELECT 1 FROM public.course_enrollments ce WHERE ce.course_id = c.id AND ce.student_id = u.id))
+    ORDER BY e.created_at DESC, e.id
+    LIMIT 101 OFFSET greatest(page_offset, 0)
+  ) visible;
+$cards$;
+REVOKE ALL ON FUNCTION public.get_student_exam_cards(integer) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.get_student_exam_cards(integer) TO authenticated;
+
+-- Requires dashboard_manual from the notification metadata migration.
+CREATE OR REPLACE FUNCTION public.get_student_grade_cards(page_offset integer DEFAULT 0)
+RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $grades$
+  WITH viewer AS (
+    SELECT u.id, u.tenant_id FROM public.users u
+    WHERE u.id = auth.uid() AND u.role = 'student' AND u.is_active
+      AND u.tenant_id = public.current_tenant_id()
+  ), visible AS MATERIALIZED (
+    SELECT s.id, s.student_id, s.tenant_id, s.score, s.max_score, s.submitted_at,
+           e.id AS listed_id, e.title, e.type, s.proctoring_events
+    FROM viewer v JOIN public.exam_submissions s
+      ON s.student_id = v.id AND s.tenant_id = v.tenant_id
+    LEFT JOIN public.exams e ON e.id = s.exam_id AND e.tenant_id = v.tenant_id
+      AND e.is_published AND e.deleted_at IS NULL
+      AND (e.assigned_student_id IS NULL OR e.assigned_student_id = v.id)
+      AND (e.group_id IS NULL OR EXISTS (SELECT 1 FROM public.groups g
+        WHERE g.id = e.group_id AND g.tenant_id = v.tenant_id AND g.is_active AND g.deleted_at IS NULL))
+      AND (EXISTS (SELECT 1 FROM public.group_students gs WHERE gs.group_id = e.group_id AND gs.student_id = v.id)
+        OR EXISTS (SELECT 1 FROM public.course_enrollments ce WHERE ce.course_id = e.course_id AND ce.student_id = v.id))
+    WHERE s.score IS NOT NULL AND s.status = 'submitted'
+      AND (s.grading_status = 'published' OR
+        (e.id IS NOT NULL AND coalesce(e.type, 'exam') = 'exam' AND e.dashboard_manual IS FALSE))
+    ORDER BY s.submitted_at DESC, s.id
+    LIMIT 101 OFFSET greatest(page_offset, 0)
+  ), flags AS MATERIALIZED (
+    SELECT v.*, EXISTS (
+      SELECT 1 FROM jsonb_array_elements(CASE WHEN jsonb_typeof(v.proctoring_events) = 'array'
+        THEN v.proctoring_events ELSE '[]'::jsonb END) ev
+      WHERE ev->>'type' IN ('tab_switch','fullscreen_exit','face_not_detected','multiple_faces','looking_away',
+        'audio_detected','speech_detected','suspicious_activity','camera_stopped','face_mismatch','spoof_detected')
+    ) AS flagged FROM visible v
+  )
+  SELECT coalesce(jsonb_agg(jsonb_build_object(
+    'id', f.id, 'title', coalesce(f.title, '—'), 'homework', coalesce(f.type = 'homework', false),
+    'submitted_at', f.submitted_at, 'score', f.score, 'flagged', f.flagged,
+    'max', coalesce(f.max_score, CASE WHEN f.listed_id IS NOT NULL THEN (SELECT coalesce(sum(CASE WHEN jsonb_typeof(q->'points') = 'number'
+      THEN (q->>'points')::numeric ELSE 0 END), 0) FROM public.exams x
+      CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(x.questions) = 'array'
+        THEN x.questions ELSE '[]'::jsonb END) q WHERE x.id = f.listed_id) END),
+    'appeal', CASE WHEN f.flagged THEN (SELECT jsonb_build_object('id', a.id, 'status', a.status,
+      'student_message', a.student_message, 'teacher_response', a.teacher_response,
+      'created_at', a.created_at, 'resolved_at', a.resolved_at)
+      FROM public.exam_appeals a WHERE a.submission_id = f.id AND a.student_id = f.student_id
+        AND a.tenant_id = f.tenant_id ORDER BY (a.violation_type IS NULL) DESC, a.created_at DESC, a.id LIMIT 1) END
+  ) ORDER BY f.submitted_at DESC, f.id), '[]'::jsonb) FROM flags f;
+$grades$;
+REVOKE ALL ON FUNCTION public.get_student_grade_cards(integer) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.get_student_grade_cards(integer) TO authenticated;
+
+-- dashboard_manual is maintained by the notification metadata migration.
+CREATE OR REPLACE FUNCTION public.get_student_exam_preview(requested_limit integer)
+RETURNS TABLE(id uuid, title text, type text, is_published boolean, starts_at timestamptz,
+  ends_at timestamptz, lesson_id uuid, has_manual_questions boolean)
+LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $preview$
+  SELECT e.id, e.title, coalesce(e.type, 'exam'), e.is_published, e.starts_at,
+         e.ends_at, e.lesson_id, e.dashboard_manual
+  FROM public.users u JOIN public.exams e ON e.tenant_id = u.tenant_id
+  LEFT JOIN public.groups g ON g.id = e.group_id AND g.tenant_id = u.tenant_id
+  WHERE u.id = auth.uid() AND u.role = 'student' AND u.is_active
+    AND u.tenant_id = public.current_tenant_id()
+    AND e.is_published AND e.deleted_at IS NULL
+    AND (e.group_id IS NULL OR (g.is_active AND g.deleted_at IS NULL))
+    AND (e.assigned_student_id IS NULL OR e.assigned_student_id = u.id)
+    AND (EXISTS (SELECT 1 FROM public.group_students gs WHERE gs.student_id = u.id AND gs.group_id = g.id)
+      OR EXISTS (SELECT 1 FROM public.course_enrollments ce WHERE ce.student_id = u.id AND ce.course_id = e.course_id))
+  ORDER BY e.created_at DESC, e.id
+  LIMIT least(50, greatest(0, requested_limit));
+$preview$;
+REVOKE ALL ON FUNCTION public.get_student_exam_preview(integer) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.get_student_exam_preview(integer) TO authenticated;

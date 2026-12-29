@@ -56,3 +56,18 @@ export async function loadStudentLessons(
     .map(({ id, title, created_at, group_id, groups }) => ({ id, title, created_at, group_id, groups: groups ? { name: groups.name } : null }))
   return { data: { rows, total, page, pageCount: Math.max(1, Math.ceil(total / STUDENT_LESSONS_PAGE_SIZE)) }, error: null }
 }
+
+// Keep membership inside the same session-scoped read as the lesson titles.
+// Only the dashboard needs an exact count. Do not return the student roster.
+export function loadRecentStudentLessons(db: SupabaseClient, studentId: string, surface: 'dashboard' | 'notifications') {
+  const dashboard = surface === 'dashboard'
+  if (!studentId) return Promise.resolve({ data: [], count: 0 })
+  return db.from('lessons')
+    .select('id, title, created_at, groups!inner(name, group_students!inner())', dashboard ? { count: 'exact' } : {})
+    .eq('is_published', true)
+    .eq('groups.is_active', true)
+    .eq('groups.group_students.student_id', studentId)
+    .order('created_at', { ascending: false })
+    .order('id', { ascending: false })
+    .limit(dashboard ? 5 : 10)
+}

@@ -210,6 +210,7 @@
   "noteTooLong": "الملاحظة طويلة جداً",
   "nothingToUpdate": "لا يوجد ما يُحدَّث",
   "parentUnitNotFound": "الوحدة الأم غير موجودة",
+  "passwordTooCommon": "كلمة المرور سهلة التخمين. اختر كلمة مرور أخرى فريدة.",
   "passwordTooShort": "يجب ألا تقل كلمة المرور عن 8 أحرف",
   "pendingInvitationExists": "توجد دعوة معلّقة لهذا البريد. ألغِها أولاً لإنشاء دعوة جديدة.",
   "permissionsSaveFailed": "تعذّر حفظ الصلاحيات",

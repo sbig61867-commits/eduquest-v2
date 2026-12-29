@@ -11,7 +11,8 @@ interface RawItem {
   id: string
   type: string
   title: string
-  content: { body?: string; exam_id?: string; video_url?: string } | null
+  exam_id: string | null
+  video_url: string | null
   order_index: number
   is_published: boolean
 }
@@ -49,9 +50,8 @@ function toPlayerUnits(units: RawUnit[] | null): PlayerUnit[] {
           id: i.id,
           type: i.type,
           title: i.title,
-          body: typeof i.content?.body === 'string' ? i.content.body : '',
-          examId: typeof i.content?.exam_id === 'string' ? i.content.exam_id : null,
-          videoUrl: typeof i.content?.video_url === 'string' ? i.content.video_url : null,
+          examId: typeof i.exam_id === 'string' ? i.exam_id : null,
+          videoUrl: typeof i.video_url === 'string' ? i.video_url : null,
         })),
     }))
     .filter(u => u.items.length > 0)
@@ -79,10 +79,10 @@ export default async function StudentCoursePlayerPage({
       .eq('id', id).eq('is_published', true).maybeSingle(),
     supabase.from('users').select('tenant_id').eq('id', user.id).single(),
     supabase.from('course_levels')
-      .select('id, title, order_index, is_published, course_units(id, title, order_index, is_published, unit_items(id, type, title, content, order_index, is_published))')
+      .select('id, title, order_index, is_published, course_units(id, title, order_index, is_published, unit_items(id, type, title, exam_id:content->>exam_id, video_url:content->>video_url, order_index, is_published))')
       .eq('course_id', id).order('order_index'),
     supabase.from('course_units')
-      .select('id, title, order_index, is_published, unit_items(id, type, title, content, order_index, is_published)')
+      .select('id, title, order_index, is_published, unit_items(id, type, title, exam_id:content->>exam_id, video_url:content->>video_url, order_index, is_published)')
       .eq('course_id', id).is('level_id', null).order('order_index'),
   ])
 

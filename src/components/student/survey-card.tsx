@@ -7,14 +7,13 @@ import { Button } from '@/components/ui/button'
 import { Modal } from '@/components/ui/modal'
 import { toast } from '@/components/ui/toast'
 
-interface PendingSurvey { id: string; title: string; groupName: string }
+import type { PendingSurvey } from '@/lib/data/student-dashboard'
 
-// Self-contained island: fetches its own data, hides itself if there's
-// nothing pending. Placed on the student dashboard so it's seen on login
-// without adding a required step to any other flow.
-export function SurveyCard() {
+// null means no pending survey. Only older dashboards omit the field.
+export function SurveyCard({ initialSurvey }: { initialSurvey?: PendingSurvey | null }) {
   const t = useTranslations('student.widgets.survey')
-  const [survey, setSurvey] = useState<PendingSurvey | null | undefined>(undefined)
+  const [fallback, setSurvey] = useState<PendingSurvey | null>(null)
+  const survey = initialSurvey === undefined ? fallback : initialSurvey
   const [open, setOpen] = useState(false)
   const [submitted, setSubmitted] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -27,8 +26,9 @@ export function SurveyCard() {
   const [comment, setComment] = useState('')
 
   useEffect(() => {
+    if (initialSurvey !== undefined) return
     fetch('/api/surveys/respond').then(r => r.json()).then(d => setSurvey(d.survey ?? null)).catch(() => setSurvey(null))
-  }, [])
+  }, [initialSurvey])
 
   async function submit() {
     if (!survey || easeRating === 0 || preferPlatform === null || recommend === null) {

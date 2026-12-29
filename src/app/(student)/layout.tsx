@@ -6,7 +6,7 @@ import { Header } from '@/components/shared/header'
 import { ContentShell } from '@/components/shared/content-shell'
 import { TenantWatcher } from '@/components/shared/tenant-watcher'
 import { StudentQuickAccessPanel } from '@/components/student/quick-access-panel'
-import { AnnouncementPopup } from '@/components/student/announcement-popup'
+import { StudentAnnouncementProvider } from '@/components/student/announcement-popup'
 import { ScopedIntlProvider } from '@/i18n/provider'
 import { AuthProvider } from '@/components/shared/auth-provider'
 import { AssistantOrb } from '@/components/assistant/assistant-orb'
@@ -30,10 +30,11 @@ export default async function StudentLayout({ children }: { children: React.Reac
         <ContentShell>
           <Header nav={nav} />
           {/* pb-24: room under the last section for the fixed assistant button (bottom-4, 56 px). */}
-          <main className="p-4 pb-24 lg:p-6 lg:pb-24">{children}</main>
+          <StudentAnnouncementProvider>
+            <main className="p-4 pb-24 lg:p-6 lg:pb-24">{children}</main>
+          </StudentAnnouncementProvider>
         </ContentShell>
         <StudentQuickAccessPanel />
-        <AnnouncementPopup />
         {/* Study assistant on every student page. Free questions (Ask) need a provider
             approved for personal content; nudges, the plan and summaries do not. */}
         <AssistantOrb chatEnabled={audienceApproved(['personal'])} />

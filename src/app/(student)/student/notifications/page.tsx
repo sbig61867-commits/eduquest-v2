@@ -1,5 +1,6 @@
 export const dynamic = 'force-dynamic'
 
+import { loadRecentStudentLessons } from '@/lib/data/student-lessons'
 import { getTranslations, getLocale } from 'next-intl/server'
 import type { Locale } from '@/i18n/config'
 import { createClient, getAuthUser } from '@/lib/supabase/server'
@@ -16,28 +17,10 @@ export default async function NotificationsPage() {
   const user = await getAuthUser(supabase)
   if (!user) redirect('/login')
 
-  // Gather recent activity as notifications: new lessons & exams in student's groups
-  // (active groups only — an archived group is hidden from students; its membership stays)
-  const { data: memberOf } = await supabase
-    .from('group_students')
-    .select('group_id, groups!inner(is_active)')
-    .eq('student_id', user.id)
-    .eq('groups.is_active', true)
-
-  const groupIds = (memberOf ?? []).map(r => r.group_id)
-
   // Exams come from the student exam list (students have no direct exams
   // SELECT): enrolled, published exams, metadata only.
   const [{ data: recentLessons }, { data: rpcExams }, { data: recentGrades }] = await Promise.all([
-    groupIds.length > 0
-      ? supabase
-          .from('lessons')
-          .select('id, title, created_at, group_id, groups(name)')
-          .in('group_id', groupIds)
-          .eq('is_published', true)
-          .order('created_at', { ascending: false })
-          .limit(10)
-      : Promise.resolve({ data: [] }),
+    loadRecentStudentLessons(supabase, user.id, 'notifications'),
     loadStudentExamList(supabase),
     supabase
       .from('exam_submissions')
@@ -101,6 +84,12 @@ export default async function NotificationsPage() {
     grade: 'bg-emerald-600/20 text-emerald-400',
   }
 
+  // Only an empty feed needs to distinguish no activity from no active groups.
+  const membership = notifications.length === 0
+    ? await supabase.from('group_students').select('group_id, groups!inner(is_active)')
+      .eq('student_id', user.id).eq('groups.is_active', true).limit(1)
+    : null
+
   return (
     <div className="space-y-6">
       <div>
@@ -113,7 +102,7 @@ export default async function NotificationsPage() {
           <Bell className="w-12 h-12 text-slate-600 mx-auto mb-3" />
           <p className="text-white font-medium">{t('empty')}</p>
           <p className="text-slate-400 text-sm mt-1">
-            {groupIds.length === 0
+            {!membership?.data?.length
               ? t('noGroups')
               : t('noGroupsHint')}
           </p>

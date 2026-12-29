@@ -9,7 +9,7 @@ import { BookOpen, ClipboardList, CheckCircle2, CalendarClock, ChevronLeft } fro
 import { formatDate } from '@/lib/utils'
 import { ListPagination } from '@/components/shared/list-pagination'
 import { loadStudentLessons } from '@/lib/data/student-lessons'
-import { loadStudentExamList } from '@/lib/data/student-exams'
+import { loadLessonHomework } from '@/lib/data/student-exams'
 
 export default async function StudentLessonsPage({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
   const t = await getTranslations('student.lessons')
@@ -32,23 +32,7 @@ export default async function StudentLessonsPage({ searchParams }: { searchParam
   if (lessonsErr) console.error('[student/lessons]', lessonsErr)
   const lessons = lessonPage.rows
 
-  // Homework created inside a lesson lives in the `exams` table with
-  // type='homework' and lesson_id set (homework_exam_migration.sql).
-  // Students have no direct SELECT on `exams`, so it comes through the
-  // same enrolment-scoped, metadata-only list the exams page uses.
-  type HomeworkRow = { id: string; title: string; ends_at: string | null; type?: string; lesson_id?: string | null }
-  const [{ data: feed }, { data: hwSubmissions }] = await Promise.all([
-    loadStudentExamList(supabase),
-    supabase.from('exam_submissions').select('exam_id').eq('student_id', user.id),
-  ])
-  const submittedIds = new Set((hwSubmissions ?? []).map(r => r.exam_id))
-  const homeworkByLesson = new Map<string, HomeworkRow[]>()
-  for (const row of feed as HomeworkRow[]) {
-    if (row.type !== 'homework' || !row.lesson_id) continue
-    const bucket = homeworkByLesson.get(row.lesson_id)
-    if (bucket) bucket.push(row)
-    else homeworkByLesson.set(row.lesson_id, [row])
-  }
+  const homeworkByLesson = await loadLessonHomework(supabase, lessons.map(l => l.id), user.id)
 
   // A student enrolled in several subjects must see each one in its own
   // section — a single merged list blurs two different courses together.
@@ -115,7 +99,7 @@ export default async function StudentLessonsPage({ searchParams }: { searchParam
                       <ClipboardList className="w-4 h-4 shrink-0" /> {t('homeworkTitle')}
                     </h4>
                     {(homeworkByLesson.get(lesson.id) ?? []).map(hw => {
-                      const done = submittedIds.has(hw.id)
+                      const done = hw.submitted
                       return (
                         <div key={hw.id} className="flex flex-wrap items-center gap-3 rounded-lg bg-slate-900 border border-slate-800 p-3">
                           <span className="text-white text-sm font-medium flex-1 min-w-0 truncate">{hw.title}</span>

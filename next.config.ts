@@ -1,5 +1,5 @@
 import type { NextConfig } from "next";
-import { withSentryConfig } from "@sentry/nextjs";
+import { withSentryConfig } from "@sentry/nextjs/config";
 import createNextIntlPlugin from "next-intl/plugin";
 
 // next-intl is used as a message/formatting layer ONLY: no routing, no
@@ -55,6 +55,15 @@ const nextConfig: NextConfig = {
   // silent one — a .map file republishes the entire original TypeScript.
   productionBrowserSourceMaps: false,
 
+  async redirects() {
+    // Old bookmarks should open the matching section of the current page.
+    return ["", "/ar", "/en"].flatMap(prefix => [
+      { source: prefix + "/cookies", destination: prefix + "/privacy#cookies", permanent: false },
+      { source: prefix + "/features/live-monitoring", destination: prefix + "/features#proctoring", permanent: false },
+      { source: prefix + "/features/ai-assistant", destination: prefix + "/features#ai", permanent: false },
+    ]);
+  },
+
   async headers() {
     return [
       {
@@ -101,12 +110,12 @@ export default withSentryConfig(withNextIntl(nextConfig), {
   project: "eduquest-v2",
   silent: !process.env.CI,
   widenClientFileUpload: true,
-  disableLogger: true,
+  webpack: { treeshake: { removeDebugLogging: true } },
   sourcemaps: {
     // Sentry generates source maps to symbolicate stack traces. Without this,
     // a build that emits them into .next/static would serve the original
     // TypeScript to anyone who opens devtools. Delete them after the upload
     // step so they exist only long enough to reach Sentry.
-    deleteSourcemapsAfterUpload: true,
+    delete: true,
   },
 });

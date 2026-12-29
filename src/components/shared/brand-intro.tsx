@@ -38,7 +38,10 @@ const LEAVE_MS = 450
 const INTRO_BOOT =
   `try{if(!localStorage.getItem('${INTRO_DONE_KEY}')&&!matchMedia('(prefers-reduced-motion: reduce)').matches)document.documentElement.setAttribute('${ATTR}','')}catch(e){}`
 
-export function BrandIntro() {
+export function BrandIntro({ accountId, loginName }: {
+  accountId?: string
+  loginName?: () => string | null
+} = {}) {
   const t = useTranslations('common.brandIntro')
   const greeting = t('greeting')
   const rootRef = useRef<HTMLDivElement>(null)
@@ -75,8 +78,14 @@ export function BrandIntro() {
 
     stopRef.current = runLeafWelcome(canvas, {
       greeting,
-      isReady: () => !useAuthStore.getState().isLoading,
-      getName: () => firstName(useAuthStore.getState().user?.full_name),
+      isReady: () => {
+        const { user, isLoading } = useAuthStore.getState()
+        return !!loginName?.() || (!isLoading && (!accountId || user?.id === accountId))
+      },
+      getName: () => {
+        const { user } = useAuthStore.getState()
+        return firstName(loginName?.() ?? (!accountId || user?.id === accountId ? user?.full_name : null))
+      },
       rtl: document.documentElement.dir === 'rtl',
       light: document.documentElement.dataset.eqTheme === 'light',
       onDone: finish,
@@ -87,7 +96,7 @@ export function BrandIntro() {
       stopRef.current()
       document.removeEventListener('keydown', onKey)
     }
-  }, [finish, greeting])
+  }, [accountId, finish, greeting, loginName])
 
   return (
     <>

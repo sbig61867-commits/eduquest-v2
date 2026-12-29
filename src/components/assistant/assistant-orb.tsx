@@ -24,8 +24,6 @@ import type { AssistantLesson } from '@/lib/data/assistant-nudges'
 // and only when one is approved for personal content (privacy.ts).
 
 export const ORB_TIMING = {
-  /** Wait after the page settles before asking for the briefing. */
-  fetchDelay: 1200,
   /** Before the very first message. */
   firstDelay: 1500,
   /** How long one message stays. */
@@ -67,11 +65,13 @@ export function AssistantOrb({ chatEnabled }: { chatEnabled: boolean }) {
   const reduceMotion = usePrefersReducedMotion()
   const panelId = useId()
   const orbRef = useRef<HTMLButtonElement>(null)
+  const briefingRequest = useRef<AbortController | null>(null)
 
   const [nudges, setNudges] = useState<Nudge[]>([])
   const [plan, setPlan] = useState<PlanItem[]>([])
   const [lessons, setLessons] = useState<AssistantLesson[]>([])
-  const [loaded, setLoaded] = useState(false)
+  const [briefingState, setBriefingState] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle')
+  const loaded = briefingState === 'ready' || briefingState === 'error'
 
   const [index, setIndex] = useState(0)
   const [shown, setShown] = useState(0)
@@ -87,24 +87,32 @@ export function AssistantOrb({ chatEnabled }: { chatEnabled: boolean }) {
   const [summaryFor, setSummaryFor] = useState<string | null>(null)
   const [summaryState, setSummaryState] = useState<'idle' | 'loading' | 'error'>('idle')
 
-  // One briefing per mounted layout (client navigation keeps it), asked for
-  // after the page has rendered so it never delays it.
-  useEffect(() => {
-    let cancelled = false
-    const timer = setTimeout(() => {
-      fetch('/api/assistant/student/briefing')
-        .then(r => (r.ok ? r.json() : null))
-        .then(data => {
-          if (cancelled || !data) return
-          setNudges(Array.isArray(data.nudges) ? data.nudges : [])
-          setPlan(Array.isArray(data.plan) ? data.plan : [])
-          setLessons(Array.isArray(data.lessons) ? data.lessons : [])
-        })
-        .catch(() => { /* the orb stays, without messages */ })
-        .finally(() => { if (!cancelled) setLoaded(true) })
-    }, ORB_TIMING.fetchDelay)
-    return () => { cancelled = true; clearTimeout(timer) }
-  }, [])
+  useEffect(() => () => briefingRequest.current?.abort(), [])
+
+  async function loadBriefing() {
+    if (briefingState === 'ready' || briefingRequest.current) return
+    const request = new AbortController()
+    briefingRequest.current = request
+    setBriefingState('loading')
+    try {
+      const res = await fetch('/api/assistant/student/briefing', { signal: request.signal })
+      if (request.signal.aborted) return
+      if (!res.ok) {
+        setBriefingState('error')
+        return
+      }
+      const data = await res.json()
+      if (request.signal.aborted) return
+      setNudges(Array.isArray(data.nudges) ? data.nudges : [])
+      setPlan(Array.isArray(data.plan) ? data.plan : [])
+      setLessons(Array.isArray(data.lessons) ? data.lessons : [])
+      setBriefingState('ready')
+    } catch {
+      if (!request.signal.aborted) setBriefingState('error')
+    } finally {
+      briefingRequest.current = null
+    }
+  }
 
   // The message cycle: show → fade → next. Paused while hovered or focused,
   // stopped while the panel is open or after the student silences it.
@@ -245,7 +253,10 @@ export function AssistantOrb({ chatEnabled }: { chatEnabled: boolean }) {
         <button
           ref={orbRef}
           type="button"
-          onClick={() => setOpen(v => !v)}
+          onClick={() => {
+            setOpen(!open)
+            if (!open) void loadBriefing()
+          }}
           aria-label={t('openPanel')}
           aria-expanded={open}
           aria-controls={panelId}
@@ -318,7 +329,7 @@ export function AssistantOrb({ chatEnabled }: { chatEnabled: boolean }) {
 
             {tab === 'plan' && (
               plan.length === 0
-                ? <p className="text-body-sm text-fg-2">{t('plan.empty')}</p>
+                ? <p className="text-body-sm text-fg-2">{loaded ? t('plan.empty') : t('loading')}</p>
                 : (
                   <div className="flex flex-col gap-2">
                     <p className="text-body-sm text-fg-2">{t('plan.intro')}</p>
@@ -362,7 +373,7 @@ export function AssistantOrb({ chatEnabled }: { chatEnabled: boolean }) {
                       </div>
                     )
                     : lessons.length === 0
-                      ? <p className="text-body-sm text-fg-2">{t('summary.noLessons')}</p>
+                      ? <p className="text-body-sm text-fg-2">{loaded ? t('summary.noLessons') : t('loading')}</p>
                       : (
                         <div className="flex flex-col gap-2">
                           <p className="text-body-sm text-fg-2">{t('summary.pick')}</p>

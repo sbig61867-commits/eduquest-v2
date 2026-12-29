@@ -35,15 +35,20 @@ export function NotificationBell() {
   const ref = useRef<HTMLDivElement>(null)
 
   const inFlight = useRef(false)
+  const lastSuccess = useRef<number | null>(null)
   const opened = useRef(false)
 
   async function load() {
-    if (inFlight.current) return
+    const started = Date.now()
+    if (inFlight.current || (lastSuccess.current !== null && started - lastSuccess.current < 15_000)) return
     inFlight.current = true
     setLoading(true)
     try {
       const res = await fetch('/api/notifications', { signal: AbortSignal.timeout(20_000) })
-      if (res.ok) setItems((await res.json()).notifications ?? [])
+      if (res.ok) {
+        setItems((await res.json()).notifications ?? [])
+        lastSuccess.current = started
+      }
     } catch { /* ignore */ }
     inFlight.current = false
     setLoading(false)
@@ -61,10 +66,18 @@ export function NotificationBell() {
       if (document.visibilityState === 'visible') void load()
     }
     const first = setTimeout(() => {
-      if (!opened.current) void load()
+      if (!opened.current) refresh()
       interval = setInterval(refresh, 5 * 60_000)
     }, 2500 + Math.floor(Math.random() * 10_000))
-    return () => { clearTimeout(first); clearInterval(interval) }
+    const resume = () => {
+      if (interval !== undefined && (lastSuccess.current === null || Date.now() - lastSuccess.current >= 300_000)) refresh()
+    }
+    document.addEventListener('visibilitychange', resume)
+    return () => {
+      clearTimeout(first)
+      clearInterval(interval)
+      document.removeEventListener('visibilitychange', resume)
+    }
   }, [])
 
   // Close on outside click.
@@ -83,7 +96,7 @@ export function NotificationBell() {
     if (next) {
       opened.current = true
       load()
-      const now = Date.now()
+      const now = inFlight.current ? Date.now() : lastSuccess.current ?? Date.now()
       localStorage.setItem(SEEN_KEY, String(now))
       setSeenAt(now)
     }

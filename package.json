@@ -20,7 +20,7 @@
     "@google/generative-ai": "^0.24.1",
     "@livekit/components-react": "^2.9.21",
     "@mediapipe/tasks-vision": "^0.10.35",
-    "@sentry/nextjs": "^10.76.2",
+    "@sentry/nextjs": "11.29.0",
     "@supabase/ssr": "^0.12.0",
     "@supabase/supabase-js": "^2.108.2",
     "@tensorflow-models/coco-ssd": "^2.2.3",
@@ -40,7 +40,7 @@
     "livekit-client": "^2.20.1",
     "livekit-server-sdk": "^2.17.0",
     "lucide-react": "^1.21.0",
-    "next": "16.3.8",
+    "next": "16.5.3",
     "next-intl": "^4.14.9",
     "qrcode": "^1.5.4",
     "react": "^19.3.0",
@@ -49,6 +49,9 @@
     "tailwind-merge": "^3.6.0",
     "unpdf": "^1.6.2",
     "zustand": "^5.0.14"
+  },
+  "overrides": {
+    "fflate@>=0.7.0 <0.7.5": "0.7.5"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "^1.55.0",
@@ -66,7 +69,7 @@
     "@vitejs/plugin-react": "^6.0.3",
     "@vitejs/plugin-rsc": "^0.5.35",
     "eslint": "^9",
-    "eslint-config-next": "16.3.8",
+    "eslint-config-next": "16.5.3",
     "jsdom": "^29.1.1",
     "react-server-dom-webpack": "^19.3.0",
     "tailwindcss": "^4",

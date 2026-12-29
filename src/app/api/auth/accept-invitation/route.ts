@@ -1,4 +1,5 @@
 import { apiErr } from '@/lib/api-error'
+import { isCommonPassword } from '@/lib/common-password'
 import { NextResponse } from 'next/server'
 import { createClient as createAdminClient } from '@supabase/supabase-js'
 import { rateLimit } from '@/lib/rate-limit'
@@ -45,9 +46,10 @@ export async function POST(request: Request) {
   if (!token || !email || !password) {
     return NextResponse.json({ ...(await apiErr('missingFields')) }, { status: 400 })
   }
-  if (password.length < 8) {
+  if (typeof password !== 'string' || password.length < 8) {
     return NextResponse.json({ ...(await apiErr('passwordTooShort')) }, { status: 400 })
   }
+  if (isCommonPassword(password)) return NextResponse.json({ ...(await apiErr('passwordTooCommon')) }, { status: 400 })
 
   const cleanEmail = email.trim().toLowerCase()
   const admin = getAdminClient()

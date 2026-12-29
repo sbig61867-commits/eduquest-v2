@@ -14,8 +14,6 @@
 /** .select('*…') on a read (row shape = whatever the table grows into). */
 export const STAR_SELECT: Readonly<Record<string, number>> = {
   'app/(admin)/admin/academic/page.tsx': 1,
-  'app/(auth)/change-password/page.tsx': 1,
-  'app/(student)/student/exams/page.tsx': 1,
   'app/(student)/student/profile/page.tsx': 1,
   'app/(super-admin)/super-admin/tenants/page.tsx': 1,
   'app/(teacher)/teacher/courses/[id]/page.tsx': 3,
@@ -57,11 +55,8 @@ export const UNBOUNDED_READS: Readonly<Record<string, number>> = {
   'app/(center)/center/groups/page.tsx': 1,
   'app/(center)/center/mail/page.tsx': 1,
   'app/(student)/student/courses/[id]/page.tsx': 4,
-  'app/(student)/student/dashboard/page.tsx': 1,
-  'app/(student)/student/exams/page.tsx': 2,
   'app/(student)/student/grades/page.tsx': 2,
-  'app/(student)/student/lessons/page.tsx': 2,
-  'app/(student)/student/notifications/page.tsx': 1,
+  'app/(student)/student/lessons/page.tsx': 1,
   'app/(student)/student/profile/page.tsx': 4,
   'app/(super-admin)/super-admin/invitations/page.tsx': 1,
   'app/(super-admin)/super-admin/permissions/page.tsx': 1,

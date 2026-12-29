@@ -13,6 +13,7 @@
  */
 import { describe, it, expect } from 'vitest'
 import { resolveAppUrl, resetPasswordRedirectTo } from '@/lib/auth-urls'
+import { isCommonPassword } from '@/lib/common-password'
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -47,6 +48,7 @@ async function callForgotPasswordRoute(
 // Simulate client-side password validation (mirrors the form)
 function validateNewPassword(password: string, confirm: string): string | null {
   if (password.length < 8) return 'Password must be at least 8 characters.'
+  if (isCommonPassword(password)) return 'Password is too common.'
   if (password !== confirm) return 'Passwords do not match.'
   return null
 }
@@ -116,9 +118,13 @@ describe('reset-password form validation', () => {
     expect(err).toBeNull()
   })
 
-  it('7b. exactly 8 characters → valid', () => {
-    const err = validateNewPassword('12345678', '12345678')
+  it('7b. exactly 8 characters and uncommon → valid', () => {
+    const err = validateNewPassword('Tr3e!9qZ', 'Tr3e!9qZ')
     expect(err).toBeNull()
+  })
+
+  it('rejects a common sequence even at the minimum length', () => {
+    expect(validateNewPassword('12345678', '12345678')).toBe('Password is too common.')
   })
 
   it('7c. 7 characters → invalid', () => {

@@ -103,6 +103,13 @@ describe('direct student account', () => {
     state.enrolled = []
   })
 
+  it('rejects a common staff-selected password before creating an account', async () => {
+    const { status, data } = await call({ group_id: 'g1', password: '١٢٣٤٥٦٧٨' })
+    expect(status).toBe(400)
+    expect(data.code).toBe('passwordTooCommon')
+    expect(state.created).toEqual([])
+  })
+
   it('a teacher creates a student straight into their own group', async () => {
     const { status, data } = await call({ group_id: 'g1' })
     expect(status).toBe(200)

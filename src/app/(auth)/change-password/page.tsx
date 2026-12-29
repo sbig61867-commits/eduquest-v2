@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { createClient } from '@/lib/supabase/client'
 import { AuthTopBar } from '@/components/public/auth-top-bar'
@@ -17,6 +18,7 @@ const INPUT =
   'w-full px-4 py-3 rounded-xl bg-slate-950/60 border border-slate-700 text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-400 focus:border-transparent transition'
 
 export default function ChangePasswordPage() {
+  const router = useRouter()
   const supabase = createClient()
   const t = useTranslations('auth.changePassword')
   const [memberCode, setMemberCode] = useState<string | null>(null)
@@ -28,13 +30,12 @@ export default function ChangePasswordPage() {
 
   useEffect(() => {
     supabase.auth.getUser().then(async ({ data: { user } }) => {
-      if (!user) { window.location.href = '/login'; return }
-      const { data } = await supabase.from('users').select('*').eq('id', user.id).maybeSingle()
+      if (!user) { router.replace('/login'); return }
+      const { data } = await supabase.from('users').select('member_code, role').eq('id', user.id).maybeSingle()
       setMemberCode((data?.member_code as string | undefined) ?? null)
       setRole((data?.role as Role | undefined) ?? null)
     })
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [router, supabase])
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()

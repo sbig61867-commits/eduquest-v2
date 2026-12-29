@@ -6,7 +6,7 @@
  *  2. Role isolation — student cannot reach teacher/admin routes
  *  3. API routes return 401 without a valid session
  *  4. Login page renders correctly and rejects bad credentials
- *  5. Google OAuth button present on login page
+ *  5. Google OAuth button follows the configured sign-in setting
  */
 import { test, expect, type Page } from '@playwright/test'
 
@@ -19,7 +19,8 @@ const STUDENT_PASS  = process.env.E2E_STUDENT_PASSWORD ?? ''
 async function loginAs(page: Page, email: string, password: string) {
   await page.goto('/login')
   await page.waitForSelector('input[type="password"]', { timeout: 30_000 })
-  await page.locator('input[type="email"]').fill(email)
+  await expect(page.locator('button[type="submit"]')).toBeEnabled()
+  await page.locator('input[autocomplete="username"]').fill(email)
   await page.locator('input[type="password"]').fill(password)
   await page.locator('button[type="submit"]').click()
 }
@@ -78,27 +79,30 @@ test.describe('API routes without session → 401', () => {
 // ── 3. Login page ──────────────────────────────────────────────────────────
 
 test.describe('Login page', () => {
-  test('renders email + password fields and submit button', async ({ page }) => {
+  test('renders email or member ID + password fields and submit button', async ({ page }) => {
     await page.goto('/login')
-    await expect(page.locator('input[type="email"]')).toBeVisible()
+    await expect(page.locator('input[type="text"][autocomplete="username"]')).toBeVisible()
     await expect(page.locator('input[type="password"]')).toBeVisible()
     await expect(page.locator('button[type="submit"]')).toBeVisible()
   })
 
-  test('Google sign-in button is present', async ({ page }) => {
+  test('Google sign-in matches the deployment setting', async ({ page }) => {
     await page.goto('/login')
     // Button text contains "Google" (case-insensitive)
     const googleBtn = page.getByRole('button', { name: /google/i })
-    await expect(googleBtn).toBeVisible({ timeout: 10_000 })
+    await expect(page.locator('button[type="submit"]')).toBeEnabled()
+    if (process.env.NEXT_PUBLIC_GOOGLE_SIGNIN === 'on') {
+      await expect(googleBtn).toBeVisible({ timeout: 10_000 })
+    } else {
+      await expect(googleBtn).toHaveCount(0)
+    }
   })
 
   test('bad credentials show an error message', async ({ page }) => {
     await loginAs(page, 'nobody@example.com', 'wrongpassword')
     // Should stay on /login and show some error feedback
     await expect(page).toHaveURL(/\/login/, { timeout: 15_000 })
-    // Error text visible (any text that is not the submit button label)
-    const errorVisible = await page.locator('[role="alert"], .text-red-400, .text-red-500').count()
-    expect(errorVisible).toBeGreaterThan(0)
+    await expect(page.getByRole('alert').filter({ hasText: /\S/ })).toBeVisible({ timeout: 30_000 })
   })
 })
 
@@ -109,6 +113,18 @@ test.describe('Role isolation — student cannot reach teacher routes', () => {
   test.beforeEach(async ({ page }) => {
     await loginAs(page, STUDENT_EMAIL, STUDENT_PASS)
     await page.waitForURL(/\/student\/dashboard/, { timeout: 60_000 })
+  })
+
+  test('valid session resumes on home, then sign-out clears it on this browser', async ({ page, context }) => {
+    const authCookies = async () => (await context.cookies()).filter(c => /^sb-.+-auth-token(?:\.\d+)?$/.test(c.name)).length
+    expect(await authCookies()).toBeGreaterThan(0)
+    await page.goto('/')
+    await expect(page).toHaveURL(/\/student\/dashboard/)
+    await page.getByRole('button', { name: /^(Sign out|تسجيل الخروج)$/i }).click()
+    await expect(page).toHaveURL(/\/login/, { timeout: 30_000 })
+    expect(await authCookies()).toBe(0)
+    await page.goto('/student/dashboard')
+    await expect(page).toHaveURL(/\/login/)
   })
 
   test('student visiting /teacher/dashboard is redirected away', async ({ page }) => {

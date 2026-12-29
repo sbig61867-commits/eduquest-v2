@@ -22,8 +22,6 @@ function adminClient() {
   )
 }
 
-interface FeedRow { id: string; collect_interest?: boolean }
-
 async function resolve(request: Request) {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
@@ -43,9 +41,10 @@ async function resolve(request: Request) {
     return { error: NextResponse.json({ ...(await apiErr('forbidden')) }, { status: 403 }) }
   }
 
-  const { data: feed } = await supabase.rpc('get_student_announcements')
-  const row = ((feed ?? []) as FeedRow[]).find(a => a.id === id)
-  if (!row) return { error: NextResponse.json({ ...(await apiErr('announcementNotFound')) }, { status: 404 }) }
+  // Filter the student's visible feed, keeping the same audience and time window.
+  const { data: row, error } = await supabase.rpc('get_student_announcements')
+    .select('id, collect_interest').eq('id', id).limit(1).maybeSingle()
+  if (error || !row || row.id !== id) return { error: NextResponse.json({ ...(await apiErr('announcementNotFound')) }, { status: 404 }) }
   // Interest is only collected where the author asked for it.
   if (kind === 'interest' && row.collect_interest !== true) {
     return { error: NextResponse.json({ ...(await apiErr('forbidden')) }, { status: 403 }) }

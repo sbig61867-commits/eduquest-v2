@@ -1,4 +1,5 @@
 import { apiErr } from '@/lib/api-error'
+import { isCommonPassword } from '@/lib/common-password'
 import { NextResponse } from 'next/server'
 import { createClient as createSupabaseClient } from '@supabase/supabase-js'
 import { createClient } from '@/lib/supabase/server'
@@ -29,6 +30,7 @@ export async function POST(request: Request) {
   const next = typeof body.next === 'string' ? body.next : ''
   if (!current) return NextResponse.json({ ...(await apiErr('currentPasswordWrong')) }, { status: 400 })
   if (next.length < MIN_PASSWORD_LENGTH) return NextResponse.json({ ...(await apiErr('passwordTooShort')) }, { status: 400 })
+  if (isCommonPassword(next)) return NextResponse.json({ ...(await apiErr('passwordTooCommon')) }, { status: 400 })
   if (next === current) return NextResponse.json({ ...(await apiErr('passwordSameAsCurrent')) }, { status: 400 })
 
   const verifier = createSupabaseClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {

@@ -1,5 +1,6 @@
 export const dynamic = 'force-dynamic'
 
+import { loadRecentStudentLessons } from '@/lib/data/student-lessons'
 import { getTranslations, getLocale } from 'next-intl/server'
 import type { Locale } from '@/i18n/config'
 import { createClient, getAuthUser } from '@/lib/supabase/server'
@@ -8,8 +9,10 @@ import { BookOpen, ClipboardList, BarChart2, Bell } from 'lucide-react'
 import { formatDate } from '@/lib/utils'
 import { SurveyCard } from '@/components/student/survey-card'
 import { AnnouncementsBanner, type StudentAnnouncement } from '@/components/student/announcements-banner'
+import { ShareDashboardAnnouncements } from '@/components/student/announcement-popup'
 import { isScoreVisible } from '@/lib/score-visibility'
 import { loadStudentExamList } from '@/lib/data/student-exams'
+import { loadDashboardSummary } from '@/lib/data/student-dashboard'
 
 interface LessonRow { id: string; title: string; created_at: string; groups: { name: string } | null }
 interface GradeRow { id: string; exam_id: string; score: number; max_score: number | null; grading_status: string | null }
@@ -20,41 +23,42 @@ export default async function StudentDashboard() {
   const supabase = await createClient()
   const user = await getAuthUser(supabase)
 
-  // Only lessons depend on group membership. Start independent reads immediately.
-  async function loadRecentLessons() {
-    // Same scoping as /student/lessons: published lessons in the student's active groups only
-    // (an archived group — is_active = false — is hidden from students; its membership stays).
-    const { data: groupRows } = await supabase
-      .from('group_students')
-      .select('group_id, groups!inner(is_active)')
-      .eq('student_id', user?.id ?? '')
-      .eq('groups.is_active', true)
-    const groupIds = (groupRows ?? []).map(r => r.group_id)
-    return groupIds.length === 0
-      ? { data: [] as LessonRow[], count: 0 }
-      : supabase
-          .from('lessons')
-          .select('id, title, created_at, groups(name)', { count: 'exact' })
-          .eq('is_published', true)
-          .in('group_id', groupIds)
-          .order('created_at', { ascending: false })
-          .limit(5)
+
+  async function loadSummary() {
+    const summary = await loadDashboardSummary(supabase)
+    if (summary) return { ...summary, announcementsError: null }
+
+    const [lessonsResult, { data: examRows }, { count: submissions }, { data: grades }, feed] = await Promise.all([
+      loadRecentStudentLessons(supabase, user?.id ?? '', 'dashboard'),
+      // Students have no direct exams SELECT; count enrolled exams via the list.
+      loadStudentExamList(supabase),
+      supabase.from('exam_submissions').select('*', { count: 'exact', head: true }).eq('student_id', user?.id ?? ''),
+      // exam_submissions, not grades: visibility depends on grading_status, and
+      // the teacher's manual grade lives here. Over-fetch, then filter to 5.
+      supabase.from('exam_submissions').select('id, exam_id, score, max_score, grading_status').eq('student_id', user?.id ?? '').not('score', 'is', null).order('submitted_at', { ascending: false }).limit(20),
+      supabase.rpc('get_student_announcements'),
+    ])
+    const { data: recentLessons, count: lessonCount } = lessonsResult
+    const examById = new Map(examRows.map(e => [e.id, e]))
+    return {
+      exams: examRows.length,
+      announcements: (feed.data ?? []) as unknown as StudentAnnouncement[],
+      announcementsError: feed.error,
+      survey: undefined,
+      submissions,
+      lessonCount,
+      lessons: (recentLessons ?? []) as unknown as LessonRow[],
+      grades: ((grades ?? []) as GradeRow[])
+        .filter(g => isScoreVisible(g.grading_status, examById.get(g.exam_id)?.type, examById.get(g.exam_id)?.has_manual_questions))
+        .slice(0, 5)
+        .map(g => ({ ...g, title: examById.get(g.exam_id)?.title })),
+    }
   }
 
-  const [{ data: recentLessons, count: lessonCount }, { data: examRows }, { count: submissions }, { data: grades }, { data: announcementRows }] = await Promise.all([
-    loadRecentLessons(),
-    // Students have no direct exams SELECT; count enrolled exams via the list.
-    loadStudentExamList(supabase),
-    supabase.from('exam_submissions').select('*', { count: 'exact', head: true }).eq('student_id', user?.id ?? ''),
-    // exam_submissions, not grades: visibility depends on grading_status, and
-    // the teacher's manual grade lives here. Over-fetch, then filter to 5.
-    supabase.from('exam_submissions').select('id, exam_id, score, max_score, grading_status').eq('student_id', user?.id ?? '').not('score', 'is', null).order('submitted_at', { ascending: false }).limit(20),
-    // Students have no direct announcements SELECT; the RPC applies publication
-    // state, the date window and audience targeting server-side.
-    supabase.rpc('get_student_announcements'),
-  ])
-  const exams = examRows.length
-  const announcements = (announcementRows ?? []) as unknown as StudentAnnouncement[]
+  const {
+    exams, submissions, lessonCount, lessons: lessonList, grades: gradeList,
+    announcements, announcementsError, survey,
+  } = await loadSummary()
 
   const cards = [
     { label: t('statLessons'), value: lessonCount ?? 0, icon: BookOpen, color: 'text-blue-400', bg: 'bg-blue-500/10' },
@@ -63,12 +67,6 @@ export default async function StudentDashboard() {
     { label: t('statNotifications'), value: '0', icon: Bell, color: 'text-amber-400', bg: 'bg-amber-500/10' },
   ]
 
-  const lessonList = (recentLessons ?? []) as unknown as LessonRow[]
-  // Students have no exams SELECT, so titles/types come from the exam list.
-  const examById = new Map(examRows.map(e => [e.id, e]))
-  const gradeList = ((grades ?? []) as GradeRow[])
-    .filter(g => isScoreVisible(g.grading_status, examById.get(g.exam_id)?.type, examById.get(g.exam_id)?.has_manual_questions))
-    .slice(0, 5)
 
   return (
     <div className="space-y-6">
@@ -77,9 +75,10 @@ export default async function StudentDashboard() {
         <p className="text-slate-400 mt-1">{t('subtitle')}</p>
       </div>
 
+      <ShareDashboardAnnouncements feed={announcementsError ? null : announcements} />
       <AnnouncementsBanner announcements={announcements} track />
 
-      <SurveyCard />
+      <SurveyCard key={survey === undefined ? 'fallback' : survey?.id ?? 'none'} initialSurvey={survey} />
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {cards.map((card) => {
@@ -129,7 +128,7 @@ export default async function StudentDashboard() {
             <ul className="space-y-3">
               {gradeList.map(g => (
                 <li key={g.id} className="flex items-center justify-between gap-3">
-                  <p className="text-white text-sm font-medium truncate">{examById.get(g.exam_id)?.title ?? 'Exam'}</p>
+                  <p className="text-white text-sm font-medium truncate">{g.title ?? 'Exam'}</p>
                   <span className="text-emerald-400 text-sm font-semibold shrink-0">{g.score}{g.max_score != null ? `/${g.max_score}` : ''}</span>
                 </li>
               ))}

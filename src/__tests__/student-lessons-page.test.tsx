@@ -27,7 +27,7 @@ const tStub = Object.assign((k: string) => k, { rich: (k: string) => k, has: () 
 vi.mock('next-intl', () => ({ useTranslations: () => tStub, useLocale: () => 'en' }))
 vi.mock('@/components/lesson/lesson-view', () => ({ LessonView: ({ content }: { content: string }) => <div data-testid="body">{content}</div> }))
 
-import { loadStudentLessons, STUDENT_LESSONS_PAGE_SIZE } from '@/lib/data/student-lessons'
+import { loadRecentStudentLessons, loadStudentLessons, STUDENT_LESSONS_PAGE_SIZE } from '@/lib/data/student-lessons'
 import { LessonDetails } from '@/components/student/lesson-details'
 
 type Call = [string, ...unknown[]]
@@ -39,7 +39,7 @@ function db() {
       const c: Call[] = [['from', table]]
       calls.push(c)
       const ch: Record<string, unknown> = {}
-      for (const m of ['select', 'eq', 'in', 'order', 'range']) ch[m] = (...a: unknown[]) => { c.push([m, ...a]); return ch }
+      for (const m of ['select', 'eq', 'in', 'order', 'range', 'limit']) ch[m] = (...a: unknown[]) => { c.push([m, ...a]); return ch }
       ch.then = (resolve: (v: unknown) => unknown) => {
         const head = c.some(x => x[0] === 'select' && (x[2] as { head?: boolean } | undefined)?.head)
         return Promise.resolve(head ? { count: 120, error: null } : { data: [], count: 0, error: null, ...reply.shift() }).then(resolve)
@@ -53,6 +53,21 @@ const row = (i: number) => ({ id: `l${i}`, title: `Lesson ${i}`, created_at: '20
 beforeEach(() => { calls = []; reply = []; bodyRead.mockReset() })
 
 describe('loadStudentLessons', () => {
+  it('loads recent titles with membership in one request, counting only for the dashboard', async () => {
+    await loadRecentStudentLessons(db() as never, '', 'dashboard')
+    expect(calls).toHaveLength(0)
+    await loadRecentStudentLessons(db() as never, 's1', 'dashboard')
+    await loadRecentStudentLessons(db() as never, 's2', 'notifications')
+    expect(calls).toHaveLength(2)
+    for (const [i, query] of calls.entries()) {
+      expect(query).toContainEqual(['select', 'id, title, created_at, groups!inner(name, group_students!inner())', i ? {} : { count: 'exact' }])
+      expect(query).toContainEqual(['eq', 'groups.group_students.student_id', i ? 's2' : 's1'])
+      expect(query).toContainEqual(['eq', 'groups.is_active', true])
+      expect(query).toContainEqual(['eq', 'is_published', true])
+      expect(query).toContainEqual(['limit', i ? 10 : 5])
+    }
+  })
+
   it('one page of 50 published lessons of the student\'s active groups — titles only, no body, exact count', async () => {
     reply = [{ data: [row(1), row(2)], count: 300 }]
     const { data, error } = await loadStudentLessons(db() as never, ['g1', 'g2'], '2')

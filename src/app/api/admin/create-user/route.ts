@@ -1,4 +1,5 @@
 import { apiErr } from '@/lib/api-error'
+import { isCommonPassword } from '@/lib/common-password'
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { createClient as createAdminClient } from '@supabase/supabase-js'
@@ -94,6 +95,7 @@ export async function POST(request: Request) {
     if (password.length < 8) {
       return NextResponse.json({ ...(await apiErr('passwordTooShort')) }, { status: 400 })
     }
+    if (isCommonPassword(password)) return NextResponse.json({ ...(await apiErr('passwordTooCommon')) }, { status: 400 })
 
     const ALLOWED: Record<string, string[]> = {
       super_admin: ['university_admin', 'teacher', 'student'],

@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { loadStudentExamList } from '@/lib/data/student-exams'
+import { loadExamPreview } from '@/lib/data/student-exams'
 import { buildNudges, buildStudyPlan, type Nudge, type NudgeExam, type PlanItem } from '@/lib/assistant/nudges'
 
 /**
@@ -28,7 +28,7 @@ export async function loadAssistantBriefing(
   now: Date = new Date(),
 ): Promise<{ data: AssistantBriefing; error: { message: string } | null }> {
   const [examsRes, lessonsRes, annRes] = await Promise.all([
-    loadStudentExamList(db),
+    loadExamPreview(db, 'assistant'),
     db.from('lessons')
       .select('id, title, created_at, groups!inner(is_active)')
       .eq('is_published', true).is('deleted_at', null).eq('groups.is_active', true)

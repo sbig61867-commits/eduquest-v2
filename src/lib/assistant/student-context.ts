@@ -4,6 +4,7 @@
 // bodies are cut, and the result goes through the same answer policy as lessons.
 
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { loadExamPreview } from '@/lib/data/student-exams'
 import { isScoreVisible } from '@/lib/score-visibility'
 import { pickExamMetaForAssistant, sanitizeLessonForAssistant } from './context-policy'
 import { foldArabic, OVERVIEW_RE } from '@/content/assistant/patterns'
@@ -52,7 +53,7 @@ export async function loadAccountText(supabase: SupabaseClient, userId: string):
       .select('title, created_at, groups!inner(name, is_active)')
       .eq('is_published', true).is('deleted_at', null).eq('groups.is_active', true)
       .order('created_at', { ascending: false }).limit(ACCOUNT_LIMITS.lessons),
-    supabase.rpc('get_student_exam_list'),
+    loadExamPreview(supabase, 'chat'),
     supabase.from('exam_submissions')
       .select('exam_id, score, max_score, grading_status, submitted_at')
       .eq('student_id', userId).not('score', 'is', null)
@@ -83,7 +84,7 @@ export async function loadAccountText(supabase: SupabaseClient, userId: string):
       type: String(e.type),
       starts_at: (e.starts_at as string | null) ?? null,
       ends_at: (e.ends_at as string | null) ?? null,
-      has_manual_questions: Boolean(e.has_manual_questions),
+      has_manual_questions: e.has_manual_questions !== false,
       group_name: (e.group_name as string | null) ?? null,
       course_title: (e.course_title as string | null) ?? null,
     })

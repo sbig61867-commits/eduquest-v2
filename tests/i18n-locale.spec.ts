@@ -19,6 +19,22 @@ import { expect, test } from '@playwright/test'
 const BASE = process.env.E2E_BASE_URL ?? 'http://localhost:3000'
 const LOGIN = `${BASE}/login`
 
+for (const locale of ['', '/ar', '/en']) {
+  for (const [source, target, selector] of [
+    ['/cookies', '/privacy#cookies', '#tab-cookies[aria-selected="true"]'],
+    ['/features/live-monitoring', '/features#proctoring', '#proctoring'],
+    ['/features/ai-assistant', '/features#ai', '#ai'],
+  ]) {
+    test(`legacy link ${locale}${source} opens its section`, async ({ page }) => {
+      const response = await page.goto(BASE + locale + source)
+      expect(response?.status()).toBe(200)
+      await expect(page).toHaveURL(BASE + locale + target)
+      await expect(page.locator(selector)).toBeVisible()
+      if (locale) await expect(page.locator('html')).toHaveAttribute('lang', locale.slice(1))
+    })
+  }
+}
+
 async function htmlAttrs(page: import('@playwright/test').Page) {
   const html = page.locator('html')
   return {

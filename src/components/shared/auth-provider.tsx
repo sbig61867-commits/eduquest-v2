@@ -15,6 +15,33 @@ const PROFILE_SELECT =
   // '*' so member_code (member_code_migration.sql) arrives once it exists, without breaking before.
   '*, tenants(*)'
 
+async function fetchProfile(userId: string) {
+  return createClient().from('users').select(PROFILE_SELECT).eq('id', userId).single()
+}
+
+// Browser-only, one handoff to the first dashboard. Never populate the
+// persisted store until AuthProvider has independently read the session.
+let pending: { id: string; request: ReturnType<typeof fetchProfile> } | undefined
+
+export function startLoginProfile(id: string) {
+  const entry = { id, request: fetchProfile(id) }
+  pending = entry
+  const clear = () => { if (pending === entry) pending = undefined }
+  setTimeout(clear, 20_000)
+  let name: string | null = null
+  entry.request.then(({ data, error }) => {
+    if (error || data?.id !== id) clear()
+    else name = data.full_name
+  }, clear)
+  return () => name
+}
+
+function takeProfile(id: string) {
+  const entry = pending
+  pending = undefined
+  return entry?.id === id ? entry.request : fetchProfile(id)
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const { setUser, setTenant, setLoading, reset } = useAuthStore()
   const supabase = createClient()
@@ -23,11 +50,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     let latestLoad = 0
 
     async function applyProfile(userId: string, loadId: number) {
-      const { data: profile, error } = await supabase
-        .from('users')
-        .select(PROFILE_SELECT)
-        .eq('id', userId)
-        .single()
+      const { data: profile, error } = await takeProfile(userId)
       if (loadId !== latestLoad) return
       if (error) console.error('[auth-provider] profile fetch failed', error.message)
       if (profile) {

@@ -11,11 +11,11 @@ import { useTranslations } from 'next-intl'
 export function ReportDownloadButton() {
   const t = useTranslations('admin.appeals')
   return (
-    <Button
-      variant="secondary"
-      onClick={() => { window.location.href = '/api/appeals/report?format=xlsx' }}
-    >
-      <Download className="w-4 h-4" /> {t('downloadFullReport')}
-    </Button>
+    <form action="/api/appeals/report" method="get">
+      <input type="hidden" name="format" value="xlsx" />
+      <Button variant="secondary" type="submit">
+        <Download className="w-4 h-4" /> {t('downloadFullReport')}
+      </Button>
+    </form>
   )
 }

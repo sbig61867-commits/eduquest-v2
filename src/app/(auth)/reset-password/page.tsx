@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useTranslations } from 'next-intl'
+import { isCommonPassword } from '@/lib/common-password'
 import { createClient } from '@/lib/supabase/client'
 import { AuthTopBar } from '@/components/public/auth-top-bar'
 
@@ -106,6 +107,10 @@ export default function ResetPasswordPage() {
 
     if (password.length < MIN_PW_LEN) {
       setError(t('lengthError', { min: MIN_PW_LEN }))
+      return
+    }
+    if (isCommonPassword(password)) {
+      setError(t('passwordTooCommon'))
       return
     }
     if (password !== confirm) {

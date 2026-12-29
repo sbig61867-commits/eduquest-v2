@@ -65,21 +65,32 @@ const advance = (ms: number) => act(async () => { await vi.advanceTimersByTimeAs
 async function steps(...ms: number[]) { for (const m of ms) await advance(m) }
 const bubble = () => screen.queryByTestId('orb-bubble')
 const visible = () => bubble()?.getAttribute('aria-hidden') === 'false'
+const toggleOrb = () => fireEvent.click(screen.getByRole('button', { name: 'افتح المساعد الدراسي' }))
 
 async function mountReady(chatEnabled = false) {
   const utils = render(<AssistantOrb chatEnabled={chatEnabled} />)
-  await advance(ORB_TIMING.fetchDelay)
+  toggleOrb()
+  await advance(0)
+  toggleOrb()
   return utils
 }
 
 describe('AssistantOrb — cloud messages', () => {
-  it('waits before asking for the briefing, then shows the messages one at a time', async () => {
+  it('loads on first open, reuses the briefing, then shows the messages after close', async () => {
     render(<AssistantOrb chatEnabled={false} />)
     expect(screen.getByRole('button', { name: 'افتح المساعد الدراسي' })).toBeInTheDocument()
     expect(fetchMock).not.toHaveBeenCalled()
 
-    await advance(ORB_TIMING.fetchDelay)
-    expect(fetchMock).toHaveBeenCalledWith('/api/assistant/student/briefing')
+    await advance(60_000)
+    expect(fetchMock).not.toHaveBeenCalled()
+    toggleOrb()
+    await advance(0)
+    expect(fetchMock).toHaveBeenCalledExactlyOnceWith('/api/assistant/student/briefing', { signal: expect.any(AbortSignal) })
+    expect(screen.getByRole('dialog')).toHaveTextContent('واجب الكسور')
+    toggleOrb()
+    toggleOrb()
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    toggleOrb()
     expect(visible()).toBe(false)
 
     await advance(ORB_TIMING.firstDelay)
@@ -92,6 +103,19 @@ describe('AssistantOrb — cloud messages', () => {
     await advance(ORB_TIMING.gap)
     expect(visible()).toBe(true)
     expect(bubble()).toHaveTextContent('درس جديد: «الجمع»')
+  })
+
+  it('keeps a single pending request when closed and reopened', async () => {
+    let resolve!: (value: Response) => void
+    fetchMock.mockReturnValueOnce(new Promise<Response>(done => { resolve = done }))
+    render(<AssistantOrb chatEnabled={false} />)
+    toggleOrb()
+    toggleOrb()
+    toggleOrb()
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    resolve(new Response(JSON.stringify({ nudges: NUDGES, plan: PLAN, lessons: LESSONS })))
+    await advance(0)
+    expect(screen.getByRole('dialog')).toHaveTextContent('واجب الكسور')
   })
 
   it('rests after the last message before starting over', async () => {
@@ -137,13 +161,19 @@ describe('AssistantOrb — cloud messages', () => {
     expect(screen.getByRole('button', { name: 'افتح المساعد الدراسي' })).toHaveTextContent('2')
   })
 
-  it('keeps the orb, without messages, when the briefing fails', async () => {
-    fetchMock.mockImplementation(() => respond({}, false))
-    await mountReady()
+  it('keeps the orb when the briefing fails and retries on the next open', async () => {
+    fetchMock.mockImplementationOnce(() => respond({}, false))
+    render(<AssistantOrb chatEnabled={false} />)
+    toggleOrb()
+    await advance(0)
+    expect(screen.getByRole('dialog')).toHaveTextContent('أهلًا!')
+    toggleOrb()
     await steps(ORB_TIMING.firstDelay, ORB_TIMING.show)
     expect(bubble()).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'افتح المساعد الدراسي' }))
-    expect(screen.getByRole('dialog')).toHaveTextContent('أهلًا!')
+    toggleOrb()
+    await advance(0)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(screen.getByRole('dialog')).toHaveTextContent('واجب الكسور')
   })
 
   it('moves only when motion is welcome', async () => {
@@ -175,9 +205,10 @@ describe('AssistantOrb — panel', () => {
   })
 
   it('fetches the pages its "Open" links lead to when the panel opens, and a tap closes the panel', async () => {
-    await mountReady()
+    render(<AssistantOrb chatEnabled={false} />)
     expect(prefetch).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'افتح المساعد الدراسي' }))
+    await advance(0)
     expect(prefetch.mock.calls.map(c => c[0]).sort()).toEqual(['/student/exams', '/student/lessons/l1'])
     const dialog = screen.getByRole('dialog', { name: 'المساعد الدراسي' })
     const open = within(dialog).getAllByRole('link', { name: 'افتح' }).find(a => a.getAttribute('href') === '/student/lessons/l1')!

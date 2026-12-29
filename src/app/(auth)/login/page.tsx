@@ -10,6 +10,9 @@ import type { Role } from '@/types'
 import type enAuth from '@/messages/en/auth.json'
 import { AuthTopBar } from '@/components/public/auth-top-bar'
 import { INTRO_DONE_KEY } from '@/lib/brand-intro-key'
+import { BrandIntro } from '@/components/shared/brand-intro'
+import { startLoginProfile } from '@/components/shared/auth-provider'
+import { useLoginIntro } from '@/components/shared/login-intro'
 import { googleSignInEnabled } from '@/lib/google-sign-in'
 import { isMemberCode, normalizeMemberCode } from '@/lib/member-code'
 import { Turnstile, type TurnstileHandle } from '@/components/shared/turnstile'
@@ -132,6 +135,8 @@ function LoginForm() {
   const router = useRouter()
   const supabase = createClient()
   const hour = useLocalHour()
+  // Wait for React to attach the form handlers before allowing a submission.
+  const ready = useSyncExternalStore(noSubscribe, () => true, () => false)
   const captcha = useRef<TurnstileHandle>(null)
   // One sign-in at a time: a quick double tap sent two password grants (seen
   // in the auth logs), each a full round trip on a slow network.
@@ -139,7 +144,12 @@ function LoginForm() {
 
   // Reaching the sign-in page (expired session included) re-arms the logo
   // intro for the next sign-in.
-  useEffect(() => { try { localStorage.removeItem(INTRO_DONE_KEY) } catch { /* ignore */ } }, [])
+  const setIntro = useLoginIntro()
+  useEffect(() => {
+    setIntro(null)
+    document.documentElement.removeAttribute('data-eq-intro')
+    try { localStorage.removeItem(INTRO_DONE_KEY) } catch { /* ignore */ }
+  }, [setIntro])
 
   const errorMsg = searchParams.get('error')
   const greeting =
@@ -223,7 +233,16 @@ function LoginForm() {
         // Leave the button in its loading state until the dashboard replaces
         // this page: re-enabling it here made the wait look like a freeze.
         // replace, not push — Back should not return to the login form.
-        router.replace(getRoleDashboardPath(role))
+        const destination = getRoleDashboardPath(role)
+        const claims = data.user.app_metadata
+        // Start only for a complete, active session. Missing claims take the
+        // normal dashboard path after proxy checks. Never bypass navigation.
+        if (process.env.NEXT_PUBLIC_BRAND_INTRO === 'on' && data.session &&
+            claims?.user_role === role && claims.is_active === true &&
+            (role === 'super_admin' || claims.tenant_id) && destination) {
+          setIntro(<BrandIntro accountId={data.user.id} loginName={startLoginProfile(data.user.id)} />)
+        }
+        router.replace(destination)
         return
       }
       setError(t('errors.auth_callback_failed'))
@@ -313,7 +332,7 @@ function LoginForm() {
               <Turnstile ref={captcha} />
               <button
                 type="submit"
-                disabled={loading}
+                disabled={!ready || loading}
                 aria-busy={loading}
                 // While signing in the button stays at full colour with a
                 // spinner: the old dimmed state read as a frozen page.
@@ -334,7 +353,7 @@ function LoginForm() {
             <button
               type="button"
               onClick={handleGoogleSignIn}
-              disabled={googleLoading}
+              disabled={!ready || googleLoading}
               className="w-full flex items-center justify-center gap-2.5 py-3 px-4 bg-slate-900 border border-slate-700 hover:border-slate-500 disabled:opacity-60 disabled:cursor-not-allowed text-white font-medium rounded-xl transition-colors"
             >
               <GoogleIcon />

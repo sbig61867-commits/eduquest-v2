@@ -18,9 +18,9 @@ const LIST = [
 const UNITS = [{
   id: 'u1', title: 'Unit 1', order_index: 0, is_published: true,
   unit_items: [
-    { id: 'i-quiz', type: 'quiz', title: 'Quiz', content: { exam_id: 'ex-quiz' }, order_index: 0, is_published: true },
-    { id: 'i-task', type: 'task', title: 'Task', content: { exam_id: 'ex-task' }, order_index: 1, is_published: true },
-    { id: 'i-foreign', type: 'quiz', title: 'Foreign', content: { exam_id: 'ex-foreign' }, order_index: 2, is_published: true },
+    { id: 'i-quiz', type: 'quiz', title: 'Quiz', exam_id: 'ex-quiz', order_index: 0, is_published: true },
+    { id: 'i-task', type: 'task', title: 'Task', exam_id: 'ex-task', order_index: 1, is_published: true },
+    { id: 'i-foreign', type: 'quiz', title: 'Foreign', exam_id: 'ex-foreign', order_index: 2, is_published: true },
   ],
 }]
 const TABLES: Record<string, { one?: unknown; many?: unknown[] }> = {

@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { IBM_Plex_Sans, IBM_Plex_Sans_Arabic } from 'next/font/google'
 import { getLocale, getTranslations } from 'next-intl/server'
 import { Toaster } from '@/components/ui/toast'
+import { LoginIntroProvider } from '@/components/shared/login-intro'
 import { dirFor, toLocale } from '@/i18n/config'
 import { ScopedIntlProvider } from '@/i18n/provider'
 import { siteUrl } from '@/i18n/public-routes'
@@ -97,7 +98,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <ScopedIntlProvider namespaces={['common', 'auth']}>
           {/* No AuthProvider here: it pulls the Supabase client into every public
               page. Each signed-in route group mounts it (perf audit 2026-09-30). */}
-          {children}
+          {process.env.NEXT_PUBLIC_BRAND_INTRO === 'on'
+            ? <LoginIntroProvider>{children}</LoginIntroProvider>
+            : children}
           <Toaster />
         </ScopedIntlProvider>
       </body>

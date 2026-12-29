@@ -6,7 +6,7 @@ import { useTranslations } from 'next-intl'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { ClipboardList, ShieldCheck, Clock, Play, CheckCircle2, RotateCcw, BookOpen, GraduationCap } from 'lucide-react'
-import type { StudentExam } from '@/lib/data/student-exams'
+import type { PlayableExam as StudentExam } from '@/lib/data/student-exams'
 
 // The exam screen pulls in LiveKit (~480 KB) and the proctoring detectors.
 // Load it only when a student actually opens an exam, not with the list.
@@ -20,6 +20,8 @@ type ExamWithContext = StudentExam & {
   courses?: { title: string } | null
 }
 
+type ResultCard = Pick<ExamWithContext, 'id' | 'title' | 'type' | 'duration_minutes' | 'assigned_student_id' | 'groups' | 'courses'>
+
 interface Submission {
   exam_id: string
   score: number | null
@@ -30,7 +32,7 @@ interface Submission {
 
 interface Props {
   availableExams: ExamWithContext[]
-  completedExams:  ExamWithContext[]
+  completedExams:  ResultCard[]
   submissions: Submission[]
   userId: string
   violationWarningThreshold?: number
@@ -46,23 +48,23 @@ interface Props {
 // that predate that migration: on its own it misclassified a real exam
 // saved with duration 0 or >= 43200 as untimed homework, which also
 // disabled its countdown and auto-submit.
-const isHomework = (e: ExamWithContext) =>
+const isHomework = (e: ResultCard) =>
   e.type ? e.type === 'homework' : (e.duration_minutes <= 0 || e.duration_minutes >= 43200)
-const untimedLabel = (e: ExamWithContext, untimed: string, minutes: string) => isHomework(e) ? untimed : minutes
+const untimedLabel = (e: ResultCard, untimed: string, minutes: string) => isHomework(e) ? untimed : minutes
 
 // A student enrolled in several subjects (e.g. an English course AND a
 // trainer-preparation course) must see each one in its own section, never a
 // single merged list — an exam belongs to either a course or a group, and
 // that is what identifies the subject it came from.
-const subjectOf = (e: ExamWithContext, other: string) => e.courses?.title ?? e.groups?.name ?? other
-const isCourse  = (e: ExamWithContext) => !!e.courses?.title
+const subjectOf = (e: ResultCard, other: string) => e.courses?.title ?? e.groups?.name ?? other
+const isCourse  = (e: ResultCard) => !!e.courses?.title
 
 interface SubjectBucket {
   name: string
   fromCourse: boolean
   homework: ExamWithContext[]
   exams: ExamWithContext[]
-  completed: ExamWithContext[]
+  completed: ResultCard[]
 }
 
 export function StudentExamsClient({ availableExams, completedExams, submissions, userId, violationWarningThreshold = 5, openExamId }: Props) {
@@ -75,7 +77,7 @@ export function StudentExamsClient({ availableExams, completedExams, submissions
   )
 
   if (activeExam) {
-    return <ExamTaker exam={activeExam} userId={userId} tenantId="" violationWarningThreshold={violationWarningThreshold} onFinish={() => setActiveExam(null)} />
+    return <ExamTaker exam={activeExam} userId={userId} tenantId="" violationWarningThreshold={violationWarningThreshold} onFinish={() => window.location.replace(window.location.pathname)} />
   }
 
   const submissionMap = Object.fromEntries(submissions.map(s => [s.exam_id, s]))
@@ -83,7 +85,7 @@ export function StudentExamsClient({ availableExams, completedExams, submissions
   // Group everything by subject, preserving the order each subject first
   // appears in (the server already sorts newest-first).
   const subjects = new Map<string, SubjectBucket>()
-  const bucketFor = (e: ExamWithContext): SubjectBucket => {
+  const bucketFor = (e: ResultCard): SubjectBucket => {
     const name = subjectOf(e, t('otherSubject'))
     let b = subjects.get(name)
     if (!b) {
@@ -126,7 +128,7 @@ export function StudentExamsClient({ availableExams, completedExams, submissions
     )
   }
 
-  function CompletedCard({ exam }: { exam: ExamWithContext }) {
+  function CompletedCard({ exam }: { exam: ResultCard }) {
     const sub = submissionMap[exam.id]
     const published = sub?.grading_status === 'published'
     return (

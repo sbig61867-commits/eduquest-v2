@@ -202,8 +202,22 @@ describe('student pages read memberships of active groups only', () => {
   // Static check of the membership read in each page — the !inner join on groups plus the
   // is_active filter is what drops an archived group (PostgREST semantics, mirrored by the SQL check).
   const SRC = join(__dirname, '..')
+  for (const page of ['dashboard', 'notifications']) {
+    it(`${page} scopes the shared lesson read to active memberships`, () => {
+      const src = readFileSync(join(SRC, 'app/(student)/student', page, 'page.tsx'), 'utf8')
+      expect(src).toContain("import { loadRecentStudentLessons } from '@/lib/data/student-lessons'")
+      const student = page === 'dashboard' ? "user?.id ?? ''" : 'user.id'
+      expect(src).toContain(`loadRecentStudentLessons(supabase, ${student}, '${page}')`)
+      const read = readFileSync(join(SRC, 'lib/data/student-lessons.ts'), 'utf8')
+        .split('export function loadRecentStudentLessons(')[1].split('\n}')[0]
+      expect(read).toContain("db.from('lessons')")
+      expect(read).toContain('groups!inner(name, group_students!inner())')
+      expect(read).toContain(".eq('groups.is_active', true)")
+      expect(read).toContain(".eq('groups.group_students.student_id', studentId)")
+      expect(read).toContain(".eq('is_published', true)")
+    })
+  }
   const files = [
-    'app/(student)/student/dashboard/page.tsx',
     'app/(student)/student/notifications/page.tsx',
     'components/student/quick-access-panel.tsx',
     'app/(student)/student/profile/page.tsx',

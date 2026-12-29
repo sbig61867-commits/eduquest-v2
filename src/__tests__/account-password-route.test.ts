@@ -47,6 +47,14 @@ beforeEach(() => {
 })
 
 describe('POST /api/account/password', () => {
+  it('rejects a common replacement before any provider call', async () => {
+    const res = await call({ current: 'old-password', next: 'Password123!' })
+    expect(res.status).toBe(400)
+    expect(await res.json()).toMatchObject({ code: 'passwordTooCommon' })
+    expect(state.calls.signIn).toEqual([])
+    expect(state.calls.update).toEqual([])
+  })
+
   it('changes the password when the current one is right', async () => {
     const res = await call({ current: 'old-password', next: 'brand-new-pass' })
     expect(res.status).toBe(200)

@@ -79,7 +79,7 @@ describe('loadAccountText', () => {
         exam_submissions: [{ exam_id: 'e1', score: 8, max_score: 10, grading_status: 'graded', submitted_at: '2026-10-01' }],
       },
       {
-        get_student_exam_list: [visibleExam],
+        get_student_exam_preview: [visibleExam],
         get_student_announcements: [{ title: 'Welcome', body: 'x'.repeat(300), created_at: '2026-10-01T00:00:00Z' }],
       },
     )
@@ -94,7 +94,7 @@ describe('loadAccountText', () => {
   it('drops an exam row that carries questions (it is refused, never trimmed)', async () => {
     const client = fakeClient(
       {},
-      { get_student_exam_list: [{ ...visibleExam, title: 'Hidden', questions: [{ text: 'q', correct_answer: 'B' }] }, visibleExam] },
+      { get_student_exam_preview: [{ ...visibleExam, title: 'Hidden', questions: [{ text: 'q', correct_answer: 'B' }] }, visibleExam] },
     )
     const text = await loadAccountText(client, 'stu-1')
     expect(text).not.toContain('Hidden')

@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { useAuthStore } from '@/stores/auth-store'
 import { cn } from '@/lib/utils'
-import { loadStudentExamList } from '@/lib/data/student-exams'
+import { loadExamPreview } from '@/lib/data/student-exams'
 import {
   BookOpen, ClipboardList, Layers, ChevronRight,
   PanelRightOpen, PanelRightClose, Loader2,
@@ -65,7 +65,7 @@ export function StudentQuickAccessPanel() {
               .limit(5)
           : Promise.resolve({ data: [] }),
         // Metadata only: this panel shows five titles.
-        loadStudentExamList(supabase),
+        loadExamPreview(supabase, 'quick'),
       ])
 
       setData({

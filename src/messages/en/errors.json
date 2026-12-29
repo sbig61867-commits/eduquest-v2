@@ -210,6 +210,7 @@
   "noteTooLong": "The note is too long",
   "nothingToUpdate": "Nothing to update",
   "parentUnitNotFound": "Parent unit not found",
+  "passwordTooCommon": "This password is easy to guess. Choose a different, unique password.",
   "passwordTooShort": "The password must be at least 8 characters",
   "pendingInvitationExists": "A pending invitation exists for this email. Revoke it first to create a new one.",
   "permissionsSaveFailed": "Could not save the permissions",

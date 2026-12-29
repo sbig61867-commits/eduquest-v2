@@ -11,7 +11,7 @@ const state = vi.hoisted(() => ({
 }))
 
 vi.mock('@/lib/data/student-exams', () => ({
-  loadStudentExamList: async () => ({ data: state.exams, error: null }),
+  loadExamPreview: async () => ({ data: state.exams, error: null }),
 }))
 
 import { loadAssistantBriefing, ASSISTANT_LESSON_LIMIT } from '@/lib/data/assistant-nudges'
