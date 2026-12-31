@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl'
 import { Modal } from '@/components/ui/modal'
 import { Button } from '@/components/ui/button'
 import { toast } from '@/components/ui/toast'
-import { UserMinus, UserPlus, ArrowLeftRight } from 'lucide-react'
+import { UsersRound, UserMinus, UserPlus, ArrowLeftRight } from 'lucide-react'
 
 export interface Option { id: string; name: string }
 interface Member { id: string; full_name: string; email: string }
@@ -117,7 +117,7 @@ export function RosterModal({ open, onClose, title, endpoint, idKey, targetId, o
   const candidates = (searched ?? []).filter(s => !memberIds.has(s.id))
 
   return (
-    <Modal open={open} onClose={onClose} title={title} size="lg">
+    <Modal icon={<UsersRound size={21} />} open={open} onClose={onClose} title={title} size="lg">
       <div className="space-y-4">
         <div className="flex gap-2 flex-wrap">
           <input

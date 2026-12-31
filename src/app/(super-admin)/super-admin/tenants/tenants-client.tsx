@@ -1,7 +1,7 @@
 'use client'
 import { confirmDialog } from '@/lib/confirm-dialog'
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { Button } from '@/components/ui/button'
@@ -11,7 +11,7 @@ import { toast } from '@/components/ui/toast'
 import { Badge } from '@/components/ui/badge'
 import { Plus, Building2, Archive, ArchiveRestore, Trash2, UserPlus, Mail, Gauge } from 'lucide-react'
 import type { SeatRole, SeatStatus } from '@/lib/seat-limit'
-import { formatMb, type StorageStatus } from '@/lib/storage-quota'
+import { formatMb, getStorageUsage, type StorageStatus } from '@/lib/storage-quota'
 import { formatDate } from '@/lib/utils'
 import type { Tenant, InstitutionType, StructureMode } from '@/types'
 import { INSTITUTION_TYPES, getTerms } from '@/lib/terminology'
@@ -21,7 +21,6 @@ import type { Locale } from '@/i18n/config'
 interface Props {
   initialTenants: Tenant[]
   seats?: Record<string, Record<SeatRole, SeatStatus>>
-  storage?: Record<string, StorageStatus>
 }
 
 /** '' → null (no limit); otherwise a whole number ≥ 0, or undefined when invalid. */
@@ -33,7 +32,7 @@ function parseSeatLimit(raw: string): number | null | undefined {
   return Number.isSafeInteger(n) ? n : undefined
 }
 
-export function TenantsClient({ initialTenants, seats = {}, storage = {} }: Props) {
+export function TenantsClient({ initialTenants, seats = {} }: Props) {
   const t = useTranslations('superAdmin.tenants')
   const tc = useTranslations('common.actions')
   const locale = useLocale() as Locale
@@ -53,6 +52,9 @@ export function TenantsClient({ initialTenants, seats = {}, storage = {} }: Prop
   // Plan seat limits modal
   const [limitsTarget, setLimitsTarget] = useState<Tenant | null>(null)
   const [limitsForm, setLimitsForm] = useState({ student: '', teacher: '', storage: '' })
+  const common = useTranslations('common')
+  const [storage, setStorage] = useState<StorageStatus | null>(null)
+  const storageRequest = useRef(0)
   const [limitsSaving, setLimitsSaving] = useState(false)
 
   const supabase = createClient()
@@ -60,6 +62,11 @@ export function TenantsClient({ initialTenants, seats = {}, storage = {} }: Prop
 
   function openLimits(tenant: Tenant) {
     setLimitsTarget(tenant)
+    setStorage(null)
+    const request = ++storageRequest.current
+    void getStorageUsage(supabase, tenant.id, tenant.storage_limit_mb).then(status => {
+      if (storageRequest.current === request) setStorage(status)
+    })
     setLimitsForm({
       student: tenant.student_limit?.toString() ?? '',
       teacher: tenant.teacher_limit?.toString() ?? '',
@@ -94,7 +101,8 @@ export function TenantsClient({ initialTenants, seats = {}, storage = {} }: Prop
 
   function usageLine(tenantId: string, role: SeatRole) {
     const s = seats[tenantId]?.[role]
-    const used = s?.used ?? 0
+    if (s?.used == null) return s ? common('state.error') : common('state.loading')
+    const used = s.used
     const label = t(role === 'student' ? 'seatStudents' : 'seatTeachers')
     if (s?.limit == null) return <span className="text-slate-400">{t('seatUnlimited', { label, used })}</span>
     return (
@@ -104,8 +112,10 @@ export function TenantsClient({ initialTenants, seats = {}, storage = {} }: Prop
     )
   }
 
-  function storageLine(tenantId: string) {
-    const s = storage[tenantId]
+  function storageLine() {
+    if (!storage) return common('state.loading')
+    if (storage.usedBytes == null) return common('state.error')
+    const s = storage
     const used = formatMb(s?.usedBytes ?? 0)
     if (s?.limitBytes == null) return <span className="text-slate-400">{t('storageUnlimited', { used })}</span>
     return (
@@ -244,7 +254,7 @@ export function TenantsClient({ initialTenants, seats = {}, storage = {} }: Prop
 
 
   return (
-    <div className="space-y-6">
+    <div className="academic-page-owner institution-workspace space-y-6">
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-2xl font-bold text-white">{t('title')}</h2>
@@ -262,7 +272,7 @@ export function TenantsClient({ initialTenants, seats = {}, storage = {} }: Prop
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
           {tenants.map(tenant => (
-            <div key={tenant.id} className="bg-slate-900 border border-slate-800 rounded-xl p-5 hover:border-slate-700 transition-colors">
+            <div key={tenant.id} className="institution-card bg-slate-900 border border-slate-800 rounded-xl p-5 hover:border-slate-700 transition-colors">
               <div className="flex items-start justify-between mb-4">
                 <div className="w-10 h-10 rounded-xl bg-blue-600/20 flex items-center justify-center">
                   <Building2 className="w-5 h-5 text-blue-400" />
@@ -316,7 +326,7 @@ export function TenantsClient({ initialTenants, seats = {}, storage = {} }: Prop
               </div>
               <p className="text-slate-500 text-xs mb-4">{t('createdAt', { date: formatDate(tenant.created_at, locale) })}</p>
 
-              <div className="space-y-2 pt-3 border-t border-slate-800">
+              <div className="institution-actions pt-3 border-t border-slate-800">
                 <Button variant="secondary" size="sm" className="w-full" onClick={() => openLimits(tenant)}>
                   <Gauge className="w-4 h-4" /> {t('setLimits')}
                 </Button>
@@ -355,7 +365,7 @@ export function TenantsClient({ initialTenants, seats = {}, storage = {} }: Prop
       )}
 
       {/* Create Institution Modal */}
-      <Modal open={showAdd} onClose={() => setShowAdd(false)} title={t('addModalTitle')}>
+      <Modal icon={<Building2 size={21} />} closeLabel={tc('close')} open={showAdd} onClose={() => setShowAdd(false)} title={t('addModalTitle')}>
         <form onSubmit={handleAdd} className="space-y-4">
           {error && <p className="text-red-400 text-sm bg-red-500/10 border border-red-500/20 rounded-lg px-3 py-2">{error}</p>}
           <Input
@@ -402,7 +412,7 @@ export function TenantsClient({ initialTenants, seats = {}, storage = {} }: Prop
       </Modal>
 
       {/* Plan seat limits */}
-      <Modal open={!!limitsTarget} onClose={() => setLimitsTarget(null)} title={t('limitsTitle', { name: limitsTarget?.name ?? '' })}>
+      <Modal icon={<Gauge size={21} />} closeLabel={tc('close')} open={!!limitsTarget} onClose={() => setLimitsTarget(null)} title={t('limitsTitle', { name: limitsTarget?.name ?? '' })}>
         <form onSubmit={saveLimits} className="space-y-4">
           <p className="text-slate-400 text-sm">{t('limitsHint')}</p>
           <Input
@@ -426,7 +436,7 @@ export function TenantsClient({ initialTenants, seats = {}, storage = {} }: Prop
             <div className="text-xs space-y-0.5">
               <p>{usageLine(limitsTarget.id, 'student')}</p>
               <p>{usageLine(limitsTarget.id, 'teacher')}</p>
-              <p>{storageLine(limitsTarget.id)}</p>
+              <p>{storageLine()}</p>
             </div>
           )}
           <div className="flex gap-3 pt-2">
@@ -437,7 +447,7 @@ export function TenantsClient({ initialTenants, seats = {}, storage = {} }: Prop
       </Modal>
 
       {/* Manual Add Admin Modal */}
-      <Modal open={!!adminTarget} onClose={() => setAdminTarget(null)} title={t('addAdminTitle', { name: adminTarget?.name ?? '' })}>
+      <Modal icon={<UserPlus size={21} />} closeLabel={tc('close')} open={!!adminTarget} onClose={() => setAdminTarget(null)} title={t('addAdminTitle', { name: adminTarget?.name ?? '' })}>
         <form onSubmit={handleAddAdmin} className="space-y-4">
           {adminError && <p className="text-red-400 text-sm bg-red-500/10 border border-red-500/20 rounded-lg px-3 py-2">{adminError}</p>}
           {adminSuccess && <p className="text-emerald-400 text-sm bg-emerald-500/10 border border-emerald-500/20 rounded-lg px-3 py-2">{adminSuccess}</p>}

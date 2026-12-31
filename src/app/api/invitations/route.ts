@@ -1,3 +1,4 @@
+import { ownerInvitationPage } from '@/lib/data/owner-invitations'
 import { apiErr } from '@/lib/api-error'
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
@@ -37,7 +38,7 @@ const PRIVATE_ONLY_INVITE_ROLES = new Set(['university_admin', 'center_manager']
 
 // ── GET /api/invitations ─────────────────────────────────────
 // Returns all invitations visible to the current user.
-export async function GET() {
+export async function GET(request: Request) {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ ...(await apiErr('unauthorized')) }, { status: 401 })
@@ -45,6 +46,13 @@ export async function GET() {
   const { data: profile } = await supabase
     .from('users').select('role, tenant_id').eq('id', user.id).single()
   if (!profile) return NextResponse.json({ ...(await apiErr('profileNotFound')) }, { status: 403 })
+
+  const page = new URL(request.url).searchParams.get('ownerPage')
+  if (page !== null) {
+    if (profile.role !== 'super_admin') return NextResponse.json({}, { status: 403 })
+    const result = await ownerInvitationPage(supabase, Number(page))
+    return result ? NextResponse.json(result) : NextResponse.json({}, { status: 400 })
+  }
 
   let query = supabase
     .from('invitations')

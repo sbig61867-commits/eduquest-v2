@@ -5,8 +5,8 @@ import { apiErr } from '@/lib/api-error'
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { createClient as createAdminClient } from '@supabase/supabase-js'
-import { examRoster } from '@/lib/exam-roster'
-import { EXAM_FILES_BUCKET, SIGNED_URL_SECONDS, signExamFiles } from '@/lib/exam-files'
+import { examRoster, isOnExamRoster } from '@/lib/exam-roster'
+import { signFileMap, signExamFiles } from '@/lib/exam-files'
 
 function adminClient() {
   return createAdminClient(
@@ -29,47 +29,75 @@ export async function GET(request: Request) {
   if (!examId) return NextResponse.json({ ...(await apiErr('missingExamId')) }, { status: 400 })
 
   const admin = adminClient()
+  const params = new URL(request.url).searchParams
+  const studentId = params.get('student_id')
+  if (studentId !== null) {
+    // The review panel already has the questions. Only the task composer needs them.
+    const compose = params.get('compose') === '1'
+    const source = admin.from('exams')
+    const examQuery = compose
+      ? source.select('teacher_id, group_id, course_id, assigned_student_id, questions')
+      : source.select('teacher_id, group_id, course_id, assigned_student_id')
+    const { data: exam } = await examQuery.eq('id', examId).single()
+    if (!exam || exam.teacher_id !== user.id) {
+      return NextResponse.json(await apiErr('forbidden'), { status: 403 })
+    }
+    if (!studentId || !await isOnExamRoster(admin, exam, studentId)) {
+      return NextResponse.json(await apiErr('forbidden'), { status: 403 })
+    }
+    const { data: sub, error } = await admin.from('exam_submissions')
+      .select('id, student_id, answers, answer_files, teacher_comment')
+      .eq('exam_id', examId).eq('student_id', studentId).eq('status', 'submitted').maybeSingle()
+    if (error) return NextResponse.json({}, { status: 500 })
+    const results = sub ? [{
+      submission_id: sub.id, student_id: sub.student_id, answers: sub.answers ?? {},
+      answer_file_urls: compose ? {} : await signFileMap(sub.answer_files, admin),
+      teacher_comment: sub.teacher_comment ?? null,
+    }] : []
+    return NextResponse.json({ results, questions: compose && 'questions' in exam ? exam.questions : undefined }, {
+      headers: { 'Cache-Control': 'private, no-store' },
+    })
+  }
+
   const { data: exam } = await admin
     .from('exams')
-    .select('*, groups(name), courses(title)')
+    .select('teacher_id, title, questions, group_id, course_id, assigned_student_id, counts_toward_grade, instructions, attachments, groups(name), courses(title)')
     .eq('id', examId)
     .single()
   if (!exam || exam.teacher_id !== user.id) {
     return NextResponse.json({ ...(await apiErr('forbidden')) }, { status: 403 })
   }
 
-  const maxScore = ((exam.questions as Array<{ points?: number }>) ?? [])
-    .reduce((s, q) => s + (q.points ?? 0), 0)
-
-  // The roster is the exam's group, or the students enrolled in its course.
-  const [{ data: subs }, roster] = await Promise.all([
-    admin.from('exam_submissions')
-      // `*` so answer_files / teacher_comment come through once individual_tasks_migration is applied.
-      .select('*, users:student_id(full_name, email)')
-      .eq('exam_id', examId),
-    examRoster(admin, exam),
-  ])
-
-  const subByStudent = new Map((subs ?? []).map(s => [s.student_id, s]))
-
-  // Photos of handwritten answers (individual tasks): one signing round-trip
-  // for the whole roster, keyed back to student + question.
-  const filePairs = (subs ?? []).flatMap(s =>
-    s.status === 'submitted'
-      ? Object.entries((s.answer_files as Record<string, string> | null) ?? {}).map(([qid, path]) => ({ student: s.student_id as string, qid, path }))
-      : [])
-  const signedFiles = new Map<string, Record<string, string>>()
-  if (filePairs.length > 0) {
-    const { data: signed } = await admin.storage.from(EXAM_FILES_BUCKET).createSignedUrls(filePairs.map(f => f.path), SIGNED_URL_SECONDS)
-    filePairs.forEach((f, i) => {
-      const url = signed?.[i]?.signedUrl
-      if (url) signedFiles.set(f.student, { ...(signedFiles.get(f.student) ?? {}), [f.qid]: url })
-    })
+  if (params.get('similarity') === '1') {
+    if (exam.assigned_student_id) return NextResponse.json({ similarity: [] })
+    const roster = await examRoster(admin, exam)
+    const names = new Map(roster.map(r => [r.student_id, r.users?.full_name ?? tc('unknown')]))
+    const attempts = []
+    for (let offset = 0; ; offset += 100) {
+      const { data, error } = await admin.from('exam_submissions')
+        .select('student_id, answers').eq('exam_id', examId).eq('status', 'submitted')
+        .order('id').range(offset, offset + 99)
+      if (error || !data) return NextResponse.json({}, { status: 500 })
+      for (const row of data) {
+        const name = names.get(row.student_id)
+        if (name !== undefined) attempts.push({ studentId: row.student_id, name, answers: row.answers ?? {} })
+      }
+      if (data.length < 100) break
+    }
+    return NextResponse.json({ similarity: findSimilarPairs((exam.questions ?? []) as SimilarityQuestion[], attempts) })
   }
 
-  // One row per enrolled student — submitted or not. Includes the submission
-  // id + raw answers so the teacher can review and manually grade (this route
-  // is teacher-owned, so exposing correct answers/answers here is safe).
+  const maxScore = ((exam.questions as Array<{ points?: number }>) ?? [])
+    .reduce((sum, q) => sum + (q.points ?? 0), 0)
+  const [{ data: subs, error }, roster] = await Promise.all([
+    admin.from('exam_submissions')
+      .select('id, student_id, status, score, max_score, grading_status, submitted_at, proctoring_events')
+      .eq('exam_id', examId).eq('status', 'submitted'),
+    examRoster(admin, exam),
+  ])
+  if (error) return NextResponse.json({}, { status: 500 })
+  const subByStudent = new Map((subs ?? []).map(s => [s.student_id, s]))
+
   const results = (roster ?? []).map(r => {
     const u = r.users
     // An attempt that was started but not handed in is not a submission.
@@ -85,14 +113,11 @@ export async function GET(request: Request) {
       name: u?.full_name ?? tc('unknown'),
       email: u?.email ?? '',
       submitted: !!s,
-      answers: (s?.answers as Record<string, string> | null) ?? {},
       score: s?.score ?? null,
       max_score: s?.max_score ?? maxScore,
       grading_status: s?.grading_status ?? null,
       submitted_at: s?.submitted_at ?? null,
       violations: events.length,
-      answer_file_urls: signedFiles.get(r.student_id) ?? {},
-      teacher_comment: (s?.teacher_comment as string | null | undefined) ?? null,
     }
   })
   // Submitted first, then by score desc.
@@ -115,10 +140,5 @@ export async function GET(request: Request) {
     instructions: exam.instructions ?? null,
     attachment_urls: await signExamFiles(Array.isArray(exam.attachments) ? exam.attachments : [], admin),
     results,
-    // Collusion hints between submitted students (computed here, stored nowhere).
-    similarity: exam.assigned_student_id ? [] : findSimilarPairs(
-      (exam.questions ?? []) as SimilarityQuestion[],
-      results.filter(r => r.submitted).map(r => ({ studentId: r.student_id, name: r.name, answers: r.answers })),
-    ),
   })
 }

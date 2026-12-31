@@ -27,7 +27,7 @@ export default async function StudentLayout({ children }: { children: React.Reac
       <div className="min-h-screen bg-slate-950">
         <TenantWatcher />
         <Sidebar nav={nav} title={t('roleTitle')} centreTraineeTitle={t('centreTraineeTitle')} />
-        <ContentShell>
+        <ContentShell role="student">
           <Header nav={nav} />
           {/* pb-24: room under the last section for the fixed assistant button (bottom-4, 56 px). */}
           <StudentAnnouncementProvider>

@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { useTranslations } from 'next-intl'
+import { UserRoundPen } from 'lucide-react'
 import { Modal } from '@/components/ui/modal'
 import { Button } from '@/components/ui/button'
 import { toast } from '@/components/ui/toast'
@@ -25,7 +26,7 @@ interface Props {
 export function StudentNameEditor({ student, onClose, onSaved }: Props) {
   const t = useTranslations('common.studentName')
   return (
-    <Modal open={!!student} onClose={onClose} title={t('correctTitle')}>
+    <Modal icon={<UserRoundPen size={21} />} open={!!student} onClose={onClose} title={t('correctTitle')}>
       {/* Keyed so each student opens with their own name, not the last one's. */}
       {student && <EditorBody key={student.id} student={student} onClose={onClose} onSaved={onSaved} />}
     </Modal>

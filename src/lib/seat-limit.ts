@@ -78,8 +78,8 @@ export async function checkSeatLimit(admin: SupabaseClient, tenantId: string, ro
 }
 
 /** Both roles at once — for the invitations screen and the owner's institution cards. */
-export async function getSeatUsage(admin: SupabaseClient, tenantId: string): Promise<Record<SeatRole, SeatStatus>> {
-  const { data: tenant } = await admin.from('tenants').select('*').eq('id', tenantId).maybeSingle()
+export async function getSeatUsage(admin: SupabaseClient, tenantId: string, knownTenant?: Record<string, unknown>): Promise<Record<SeatRole, SeatStatus>> {
+  const { data: tenant } = knownTenant ? { data: knownTenant } : await admin.from('tenants').select('*').eq('id', tenantId).maybeSingle()
   const row = (tenant ?? {}) as Record<string, unknown>
   const [students, teachers] = await Promise.all(SEAT_ROLES.map(r => countActive(admin, tenantId, r)))
   return {

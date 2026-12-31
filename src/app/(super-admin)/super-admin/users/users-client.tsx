@@ -210,11 +210,30 @@ function AddUserModal({ open, onClose, tenants, defaultTenantId, onCreated }: {
   }
 
   return (
-    <Modal open={open} onClose={onClose} title={t('title')}>
+    <Modal icon={<UserPlus size={21} />} open={open} onClose={onClose} title={t('title')}>
       <form onSubmit={handleSubmit} className="space-y-4">
         {error && (
           <p className="text-red-400 text-sm bg-red-500/10 border border-red-500/20 rounded-lg px-3 py-2">{error}</p>
         )}
+        <div className="account-scope">
+          <div className="space-y-1.5">
+            <label className="block text-sm font-medium text-slate-300">{t('role')}</label>
+            <select aria-label={t('role')} value={form.role} onChange={e => setForm(p => ({ ...p, role: e.target.value }))}
+              className="w-full px-4 py-2.5 rounded-lg bg-slate-800 border border-slate-700 text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+              {ROLES.map(r => <option key={r} value={r}>{getRoleLabel(r, undefined, locale)}</option>)}
+            </select>
+          </div>
+          {!defaultTenantId && (
+            <div className="space-y-1.5">
+              <label className="block text-sm font-medium text-slate-300">{t('institution')}</label>
+              <select aria-label={t('institution')} value={form.tenant_id} onChange={e => setForm(p => ({ ...p, tenant_id: e.target.value }))} required
+                className="w-full px-4 py-2.5 rounded-lg bg-slate-800 border border-slate-700 text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <option value="">{t('chooseInstitution')}</option>
+                {tenants.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
+              </select>
+            </div>
+          )}
+        </div>
         {isStudent ? (
           <FourPartNameFields
             idPrefix="add-user-name"
@@ -228,23 +247,6 @@ function AddUserModal({ open, onClose, tenants, defaultTenantId, onCreated }: {
         )}
         <Input label={t('email')} type="email" value={form.email} onChange={e => setForm(p => ({ ...p, email: e.target.value }))} required placeholder="user@school.edu" />
         <Input label={t('password')} type="password" value={form.password} onChange={e => setForm(p => ({ ...p, password: e.target.value }))} required placeholder={t('passwordPlaceholder')} />
-        <div className="space-y-1.5">
-          <label className="block text-sm font-medium text-slate-300">{t('role')}</label>
-          <select value={form.role} onChange={e => setForm(p => ({ ...p, role: e.target.value }))}
-            className="w-full px-4 py-2.5 rounded-lg bg-slate-800 border border-slate-700 text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
-            {ROLES.map(r => <option key={r} value={r}>{getRoleLabel(r, undefined, locale)}</option>)}
-          </select>
-        </div>
-        {!defaultTenantId && (
-          <div className="space-y-1.5">
-            <label className="block text-sm font-medium text-slate-300">{t('institution')}</label>
-            <select value={form.tenant_id} onChange={e => setForm(p => ({ ...p, tenant_id: e.target.value }))} required
-              className="w-full px-4 py-2.5 rounded-lg bg-slate-800 border border-slate-700 text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
-              <option value="">{t('chooseInstitution')}</option>
-              {tenants.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
-            </select>
-          </div>
-        )}
         <div className="flex gap-3 pt-2">
           <Button type="button" variant="secondary" onClick={onClose} className="flex-1">{tc('cancel')}</Button>
           <Button type="submit" loading={loading} className="flex-1">{t('create')}</Button>
@@ -441,7 +443,7 @@ interface LookupResult {
   courses: string[]
 }
 
-function MemberLookup() {
+export function MemberLookup() {
   const t = useTranslations('superAdmin.users')
   const locale = useLocale() as Locale
   const [code, setCode] = useState('')
@@ -558,15 +560,12 @@ export function SuperUsersClient({ tenants, superAdmins, tenantCounts }: Props) 
     <div className="space-y-8">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-2xl font-bold text-white">{t('title')}</h2>
           <p className="text-slate-400 mt-1">{t('summary', { tenants: tenants.length, users: totalUsers })}</p>
         </div>
         <Button onClick={() => setShowAdd(true)}>
           <UserPlus className="w-4 h-4" /> {t('addUser')}
         </Button>
       </div>
-
-      <MemberLookup />
 
       {localSuperAdmins.length > 0 && (
         <div className="space-y-3">

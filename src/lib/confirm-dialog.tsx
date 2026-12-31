@@ -49,7 +49,7 @@ export function confirmDialog(message: string, opts: ConfirmOptions = {}): Promi
           role="alertdialog"
           aria-modal="true"
           dir={dirFor(locale)}
-          className="w-full max-w-md bg-surface border border-border rounded-2xl shadow-2xl p-6 space-y-5"
+          className="academic-confirm w-full max-w-md bg-surface border border-border rounded-2xl shadow-2xl p-6 space-y-5"
         >
           <div className="flex items-start gap-3">
             <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${danger ? 'bg-error-subtle' : 'bg-accent/20'}`}>

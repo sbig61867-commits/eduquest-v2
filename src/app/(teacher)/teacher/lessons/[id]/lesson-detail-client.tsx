@@ -7,8 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { toast } from '@/components/ui/toast'
-import {
-  ArrowLeft, BookOpen, ClipboardList, Users, Sparkles, Upload,
+import { NotebookPen, ArrowLeft, BookOpen, ClipboardList, Users, Sparkles, Upload,
   FileText, Plus, Trash2, Download, Check, X, Eye, EyeOff, Undo2, Redo2 } from 'lucide-react'
 import { LessonBuilder } from '@/components/lesson/lesson-builder'
 import { LessonView } from '@/components/lesson/lesson-view'
@@ -540,7 +539,7 @@ export function LessonDetailClient({ lesson, initialHomework }: Props) {
       )}
 
       {/* ── Homework Modal ── */}
-      <Modal open={showHwModal} onClose={() => { setShowHwModal(false); setQuestions([]) }} title={t('lessonDetail.hwModalTitle')} size="xl">
+      <Modal icon={<NotebookPen size={21} />} open={showHwModal} onClose={() => { setShowHwModal(false); setQuestions([]) }} title={t('lessonDetail.hwModalTitle')} size="xl">
         <div className="space-y-4 max-h-[70vh] overflow-y-auto pe-1">
 
           {/* AI generator */}

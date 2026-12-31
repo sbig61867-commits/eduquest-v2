@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { Modal } from '@/components/ui/modal'
 import { Input } from '@/components/ui/input'
-import { Plus, Users, Pencil, Trash2, UserPlus, X, Search, Archive, ArchiveRestore, ClipboardList } from 'lucide-react'
+import { UsersRound, ListChecks, Plus, Users, Pencil, Trash2, UserPlus, X, Search, Archive, ArchiveRestore, ClipboardList } from 'lucide-react'
 import { toast } from '@/components/ui/toast'
 import { useTranslations } from 'next-intl'
 import { ResetPasswordButton } from '@/components/shared/reset-password-button'
@@ -282,7 +282,7 @@ export function GroupsClient({ initialGroups }: Props) {
         </div>
       )}
 
-      <Modal open={showAdd} onClose={() => setShowAdd(false)} title={editing ? t('groups.modal.editTitle') : t('groups.modal.createTitle')}>
+      <Modal icon={<UsersRound size={21} />} open={showAdd} onClose={() => setShowAdd(false)} title={editing ? t('groups.modal.editTitle') : t('groups.modal.createTitle')}>
         <form onSubmit={handleSubmit} className="space-y-4">
           {formError && (
             <div className="p-3 rounded-lg bg-red-500/10 border border-red-500/20 text-red-400 text-sm">
@@ -307,7 +307,7 @@ export function GroupsClient({ initialGroups }: Props) {
         </form>
       </Modal>
 
-      <Modal open={!!managingGroup} onClose={() => setManagingGroup(null)} title={`Manage Students — ${managingGroup?.name ?? ''}`}>
+      <Modal icon={<UserPlus size={21} />} open={!!managingGroup} onClose={() => setManagingGroup(null)} title={`${t('groups.manageStudents')} — ${managingGroup?.name ?? ''}`}>
         <div className="space-y-4">
           <div className="relative">
             <Search className="absolute start-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
@@ -384,7 +384,7 @@ export function GroupsClient({ initialGroups }: Props) {
         </div>
       </Modal>
 
-      <Modal open={!!surveyGroup} onClose={() => setSurveyGroup(null)} title={`${t('groups.surveyTooltip')} — ${surveyGroup?.name ?? ''}`}>
+      <Modal icon={<ListChecks size={21} />} open={!!surveyGroup} onClose={() => setSurveyGroup(null)} title={`${t('groups.surveyTooltip')} — ${surveyGroup?.name ?? ''}`}>
         <div className="space-y-4">
           {surveyLoading ? (
             <p className="text-slate-400 text-sm py-4 text-center">{t('groups.surveyModal.loading')}</p>

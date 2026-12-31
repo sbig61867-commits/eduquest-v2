@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input'
 import { Modal } from '@/components/ui/modal'
 import { toast } from '@/components/ui/toast'
 import { confirmDialog } from '@/lib/confirm-dialog'
-import { Plus, Eye, EyeOff, Trash2, GraduationCap } from 'lucide-react'
+import { BookOpen, UserRoundCog, Plus, Eye, EyeOff, Trash2, GraduationCap } from 'lucide-react'
 import { RosterModal } from './roster-modal'
 import { TeacherPicker, type PickedTeacher } from './teacher-picker'
 
@@ -170,7 +170,7 @@ export function CenterCoursesClient({ initialCourses, hasTeachers }: {
         </table>
       </div>
 
-      <Modal open={creating} onClose={() => setCreating(false)} title={t('createTitle')}>
+      <Modal icon={<BookOpen size={21} />} open={creating} onClose={() => setCreating(false)} title={t('createTitle')}>
         <div className="space-y-4">
           <Input label={t('courseTitle')} value={form.title} onChange={e => setForm(f => ({ ...f, title: e.target.value }))} />
           <Input label={t('description')} value={form.description} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} />
@@ -198,7 +198,7 @@ export function CenterCoursesClient({ initialCourses, hasTeachers }: {
         </div>
       </Modal>
 
-      <Modal open={!!changingTeacher} onClose={() => setChangingTeacher(null)} title={tp('changeTitle', { name: changingTeacher?.title ?? '' })}>
+      <Modal icon={<UserRoundCog size={21} />} open={!!changingTeacher} onClose={() => setChangingTeacher(null)} title={tp('changeTitle', { name: changingTeacher?.title ?? '' })}>
         {changingTeacher && (
           <TeacherPicker
             key={changingTeacher.id}

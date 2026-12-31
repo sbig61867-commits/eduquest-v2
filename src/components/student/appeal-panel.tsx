@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl'
 import { Modal } from '@/components/ui/modal'
 import { Button } from '@/components/ui/button'
 import { toast } from '@/components/ui/toast'
-import { FileWarning, Clock, CheckCircle2, XCircle } from 'lucide-react'
+import { MessageSquareText, FileWarning, Clock, CheckCircle2, XCircle } from 'lucide-react'
 
 // A student's channel to dispute a proctoring flag on one of their
 // submissions, directed to the exam's teacher. Deliberately a GENERAL appeal
@@ -84,12 +84,13 @@ export function AppealButton({ submissionId, existing }: { submissionId: string;
         <FileWarning className="w-3.5 h-3.5" /> {t('open')}
       </button>
 
-      <Modal open={open} onClose={() => setOpen(false)} title={t('modalTitle')} size="md">
-        <div className="p-5 space-y-4">
+      <Modal icon={<MessageSquareText size={21} />} open={open} onClose={() => setOpen(false)} title={t('modalTitle')} size="md">
+        <div className="space-y-4">
           <p className="text-slate-400 text-sm leading-relaxed">
             {t('explain')}
           </p>
           <textarea
+            aria-label={t('modalTitle')}
             value={message}
             onChange={e => setMessage(e.target.value)}
             rows={5}

@@ -22,7 +22,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       <div className="min-h-screen bg-slate-950">
         <TenantWatcher />
         <Sidebar nav={nav} title={t('sidebarTitle')} titleTerm="institutionAdmin" />
-        <ContentShell>
+        <ContentShell role="institution">
           <Header nav={nav} />
           <main className="p-4 lg:p-6">{children}</main>
         </ContentShell>

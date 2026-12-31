@@ -60,6 +60,12 @@
   "dashboard": {
     "title": "My Dashboard",
     "subtitle": "Track your progress and what is coming up",
+    "week": "My week",
+    "fullWeek": "Full timetable",
+    "chooseDay": "Select a day to view your published schedule.",
+    "weekError": "Could not open the schedule. Select the day again to retry.",
+    "weekPending": "Opening schedule…",
+    "freeDay": "No classes published for this day.",
     "statLessons": "Lessons available",
     "statUpcoming": "Upcoming exams",
     "statTaken": "Exams taken",

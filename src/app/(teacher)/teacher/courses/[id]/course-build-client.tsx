@@ -10,10 +10,8 @@ import { Modal } from '@/components/ui/modal'
 import { Input } from '@/components/ui/input'
 import { toast } from '@/components/ui/toast'
 import { Badge } from '@/components/ui/badge'
-import {
-  ChevronLeft, Plus, Layers, BookOpen,
-  Trash2, ChevronDown, ChevronRight, Sparkles, Link2, AlertTriangle, Pencil,
-} from 'lucide-react'
+import { Layers3, FolderPlus, FilePenLine, ChevronLeft, Plus, Layers, BookOpen,
+  Trash2, ChevronDown, ChevronRight, Sparkles, Link2, AlertTriangle, Pencil, } from 'lucide-react'
 import { LessonBuilder } from '@/components/lesson/lesson-builder'
 import { emptyDoc, markdownToLessonDoc, parseLessonContent, serializeLessonDoc, type LessonDoc } from '@/lib/lesson-doc'
 import { useTranslations } from 'next-intl'
@@ -405,7 +403,7 @@ export function CourseBuildClient({ course, initialLevels, initialFlatUnits, ass
       )}
 
       {/* Add Level */}
-      <Modal open={levelModal} onClose={() => setLevelModal(false)} title={t('courses.addLevel')}>
+      <Modal icon={<Layers3 size={21} />} open={levelModal} onClose={() => setLevelModal(false)} title={t('courses.addLevel')}>
         <form onSubmit={addLevel} className="space-y-4">
           <Input
             label={t('courses.builder.levelNameLabel')}
@@ -422,7 +420,7 @@ export function CourseBuildClient({ course, initialLevels, initialFlatUnits, ass
       </Modal>
 
       {/* Add Unit */}
-      <Modal open={unitModal.open} onClose={() => setUnitModal({ open: false, levelId: null })} title={t('courses.addUnit')}>
+      <Modal icon={<FolderPlus size={21} />} open={unitModal.open} onClose={() => setUnitModal({ open: false, levelId: null })} title={t('courses.addUnit')}>
         <form onSubmit={addUnit} className="space-y-4">
           <Input
             label={t('courses.builder.unitNameLabel')}
@@ -439,7 +437,7 @@ export function CourseBuildClient({ course, initialLevels, initialFlatUnits, ass
       </Modal>
 
       {/* Add Content Item */}
-      <Modal open={itemModal.open} onClose={() => setItemModal({ open: false, unitId: null })} title={editingItem ? t('courses.editItem') : t('courses.addItemModal')} size="xl">
+      <Modal icon={<FilePenLine size={21} />} open={itemModal.open} onClose={() => setItemModal({ open: false, unitId: null })} title={editingItem ? t('courses.editItem') : t('courses.addItemModal')} size="xl">
         <form onSubmit={addItem} className="space-y-4">
           {!isAssessmentType(itemForm.type) && itemForm.type !== 'video' && (
           <div className="bg-violet-500/10 border border-violet-500/20 rounded-xl p-3 space-y-2">

@@ -312,7 +312,7 @@ export function PeopleClient({ role, initialPeople, canSetAffiliation = false, p
       {pagination.pageCount > 1 && <ListPagination page={pagination.page} pageCount={pagination.pageCount} />}
 
       {/* While a temporary password is on screen, only the dialog's own buttons close it. */}
-      <Modal open={open} onClose={close} title={t(`${role}.add`)} dismissible={!issued}>
+      <Modal icon={<UserPlus size={21} />} open={open} onClose={close} title={t(`${role}.add`)} dismissible={!issued}>
         <div className="space-y-4">
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             {ADD_MODES.map(m => (

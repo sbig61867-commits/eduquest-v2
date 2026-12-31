@@ -46,7 +46,7 @@ export function ResetPasswordButton({ userId, name, memberCode }: { userId: stri
         <KeyRound className="w-4 h-4" />
       </Button>
       {/* While the password is on screen only "Done" closes it: it cannot be shown again. */}
-      <Modal open={password !== null || error !== ''} onClose={close} title={t('title', { name })} size="sm" dismissible={password === null}>
+      <Modal icon={<KeyRound size={21} />} open={password !== null || error !== ''} onClose={close} title={t('title', { name })} size="sm" dismissible={password === null}>
         {error ? (
           <p role="alert" className="text-body-sm text-danger">{error}</p>
         ) : (

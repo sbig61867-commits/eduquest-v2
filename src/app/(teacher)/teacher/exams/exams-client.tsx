@@ -9,7 +9,7 @@ import { Modal } from '@/components/ui/modal'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { toast } from '@/components/ui/toast'
-import { Plus, ClipboardList, Sparkles, Trash2, EyeOff, ShieldCheck, X, BarChart2, AlertTriangle, Users, ChevronDown, ChevronUp, CheckCircle2, XCircle, Save, Send, FileQuestion, Upload, GraduationCap, UserRoundPen, MessageSquareText } from 'lucide-react'
+import { ClipboardPenLine, ChartColumn, ListOrdered, Plus, ClipboardList, Sparkles, Trash2, EyeOff, ShieldCheck, X, BarChart2, AlertTriangle, Users, ChevronDown, ChevronUp, CheckCircle2, XCircle, Save, Send, FileQuestion, Upload, GraduationCap, UserRoundPen, MessageSquareText } from 'lucide-react'
 import { formatDate, formatDateTime } from '@/lib/utils'
 import { AiProgress } from '@/components/shared/ai-progress'
 import { SimilarityPanel } from '@/components/teacher/similarity-panel'
@@ -23,7 +23,7 @@ import type { Locale } from '@/i18n/config'
 
 interface ResultRow {
   student_id: string; submission_id: string | null; name: string; email: string; submitted: boolean
-  answers: Record<string, string>
+  answers?: Record<string, string>
   score: number | null; max_score: number; grading_status: string | null
   submitted_at: string | null; violations: number
   /** Signed photos of handwritten answers, by question id (individual tasks). */
@@ -155,13 +155,56 @@ export function ExamsClient({ initialExams, groups, courses = [], proctoringDefa
   const [gradeBusy, setGradeBusy] = useState('')
   const [resultsExamId, setResultsExamId] = useState('')
 
-  async function openResults(examId: string) {
-    setResultsLoading(true); setResults(null); setExpandedRow(null); setManualPts({})
-    setResultsExamId(examId)
-    const res = await fetch(`/api/exams/results?exam_id=${examId}`)
-    if (res.ok) setResults(await res.json())
-    else toast.error((await res.json().catch(() => ({}))).error ?? t('exams.results.loadFailed'))
+  const request = useRef<AbortController | null>(null)
+  const [pending, setPending] = useState('')
+  useEffect(() => () => request.current?.abort(), [])
+
+  function closeResults() {
+    request.current?.abort()
+    setResults(null)
     setResultsLoading(false)
+    setPending('')
+  }
+
+  async function openResults(examId: string, detail?: ResultRow | 'similarity') {
+    request.current?.abort()
+    const controller = new AbortController()
+    request.current = controller
+    const params = new URLSearchParams({ exam_id: examId })
+    if (!detail) {
+      setResultsLoading(true); setResults(null); setExpandedRow(null); setManualPts({})
+      setResultsExamId(examId)
+    } else if (detail === 'similarity') {
+      params.set('similarity', '1')
+    } else {
+      setExpandedRow(null)
+      params.set('student_id', detail.student_id)
+    }
+    setPending(typeof detail === 'object' ? detail.student_id : detail ?? '')
+    try {
+      const res = await fetch('/api/exams/results?' + params, { signal: controller.signal })
+      const payload = await res.json()
+      if (controller.signal.aborted) return
+      if (!res.ok) { toast.error(payload.error ?? t('exams.results.loadFailed')); return }
+      if (!detail) setResults(payload)
+      else if (detail === 'similarity') {
+        setResults(prev => prev && ({ ...prev, similarity: payload.similarity }))
+      } else {
+        const row = payload.results?.[0]
+        if (!row || row.student_id !== detail.student_id || row.submission_id !== detail.submission_id) {
+          toast.error(t('exams.results.loadFailed'))
+          return
+        }
+        setResults(prev => prev && ({ ...prev, results: prev.results.map(r =>
+          r.student_id === detail.student_id ? { ...r, ...row } : r
+        ) }))
+        setExpandedRow(detail.student_id)
+      }
+    } catch {
+      if (!controller.signal.aborted) toast.error(t('exams.results.loadFailed'))
+    } finally {
+      if (!controller.signal.aborted) { setResultsLoading(false); setPending('') }
+    }
   }
 
   // A student's record links here to review and grade an individual task.
@@ -175,7 +218,7 @@ export function ExamsClient({ initialExams, groups, courses = [], proctoringDefa
   function autoScore(r: ResultRow): number {
     if (!results) return 0
     return results.questions.reduce((s, q) =>
-      s + (isAutoQ(q) && isAutoCorrect(q, r.answers[q.id]) ? q.points : 0), 0)
+      s + (isAutoQ(q) && isAutoCorrect(q, r.answers?.[q.id] ?? '') ? q.points : 0), 0)
   }
   function totalFor(r: ResultRow): number {
     if (!results || !r.submission_id) return 0
@@ -334,7 +377,7 @@ export function ExamsClient({ initialExams, groups, courses = [], proctoringDefa
         </div>
       )}
 
-      <Modal open={showModal} onClose={() => setShowModal(false)} title={t('exams.modal.title')} size="xl">
+      <Modal icon={<ClipboardPenLine size={21} />} open={showModal} onClose={() => setShowModal(false)} title={t('exams.modal.title')} size="xl">
         <div className="space-y-5 max-h-[70vh] overflow-y-auto pe-1">
           <div className="flex rounded-lg border border-slate-700 overflow-hidden w-fit">
             <button type="button" onClick={() => setGenMode('topic')}
@@ -570,7 +613,7 @@ export function ExamsClient({ initialExams, groups, courses = [], proctoringDefa
         </div>
       </Modal>
 
-      <Modal open={resultsLoading || !!results} onClose={() => setResults(null)} title={t('exams.results.modalTitle')} size="xl">
+      <Modal icon={<ChartColumn size={21} />} open={resultsLoading || !!results} onClose={closeResults} title={t('exams.results.modalTitle')} size="xl">
         {resultsLoading ? (
           <p className="text-slate-500 text-sm py-8 text-center">{t('exams.results.loading')}</p>
         ) : results ? (
@@ -603,7 +646,15 @@ export function ExamsClient({ initialExams, groups, courses = [], proctoringDefa
                 )}
               </div>
             )}
-            <SimilarityPanel pairs={results.similarity ?? []} />
+            {!results.individual && results.submitted_count > 1 && (
+              results.similarity === undefined
+                ? <Button variant="secondary" size="sm" disabled={!!pending} onClick={() => openResults(resultsExamId, 'similarity')}>
+                    {pending === 'similarity' ? t('exams.results.loading') : t('exams.results.checkSimilarity')}
+                  </Button>
+                : results.similarity.length
+                  ? <SimilarityPanel pairs={results.similarity} />
+                  : <p role="status">{t('exams.results.noSimilarity')}</p>
+            )}
             {results.results.length === 0 ? (
               <p className="text-slate-500 text-sm py-6 text-center">{t('exams.results.noStudents')}</p>
             ) : (
@@ -625,11 +676,15 @@ export function ExamsClient({ initialExams, groups, courses = [], proctoringDefa
                       return (
                         <>
                           <tr key={r.student_id}
-                            onClick={() => r.submitted && setExpandedRow(open ? null : r.student_id)}
+                            onClick={() => {
+                              if (!r.submitted || pending === r.student_id) return
+                              if (open) setExpandedRow(null)
+                              else void openResults(resultsExamId, r)
+                            }}
                             className={`hover:bg-slate-800/40 ${r.submitted ? 'cursor-pointer' : ''}`}>
                             <td className="px-4 py-3">
                               <p className="text-white flex items-center gap-1.5">
-                                {r.name}
+                                {r.name} {pending === r.student_id && <span role="status">{t('exams.results.loadingAnswer')}</span>}
                                 {r.submitted && (open ? <ChevronUp className="w-3.5 h-3.5 text-slate-500" /> : <ChevronDown className="w-3.5 h-3.5 text-slate-500" />)}
                               </p>
                               <p className="text-slate-500 text-xs">{r.email}</p>
@@ -655,7 +710,7 @@ export function ExamsClient({ initialExams, groups, courses = [], proctoringDefa
                               <td colSpan={4} className="px-4 py-4 bg-slate-950/50">
                                 <div className="space-y-3">
                                   {results.questions.map((q, qi) => {
-                                    const ans = r.answers[q.id] ?? ''
+                                    const ans = r.answers?.[q.id] ?? ''
                                     const auto = isAutoQ(q)
                                     const correct = auto && isAutoCorrect(q, ans)
                                     return (
@@ -762,7 +817,7 @@ export function ExamsClient({ initialExams, groups, courses = [], proctoringDefa
         ) : null}
       </Modal>
 
-      <Modal open={!!viewQuestions} onClose={() => setViewQuestions(null)} title={viewQuestions ? t('exams.questionsViewer.titlePrefix', { title: viewQuestions.title }) : ''} size="xl">
+      <Modal icon={<ListOrdered size={21} />} open={!!viewQuestions} onClose={() => setViewQuestions(null)} title={viewQuestions ? t('exams.questionsViewer.titlePrefix', { title: viewQuestions.title }) : ''} size="xl">
         {viewQuestions && (
           <div className="space-y-3 max-h-[70vh] overflow-y-auto pe-1">
             <p className="text-slate-400 text-sm">{t('exams.questionsViewer.summary', { count: viewQuestions.questions.length })} <span className="text-white font-bold">{viewQuestions.questions.reduce((s, q) => s + (q.points || 0), 0)}</span></p>

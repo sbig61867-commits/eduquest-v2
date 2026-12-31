@@ -22,7 +22,7 @@ export function AuthTopBar({ className = '' }: { className?: string }) {
 
   return (
     <div className={`relative flex items-center justify-between gap-3 ${className}`}>
-      <Link href="/" dir="ltr" className="eq-brand flex items-center gap-2.5">
+      <Link href="/" prefetch={false} dir="ltr" className="eq-brand flex items-center gap-2.5">
         <BrandMark size={36} />
         <span className="eq-wordmark font-bold text-lg hidden min-[380px]:inline">{APP_NAME}</span>
       </Link>

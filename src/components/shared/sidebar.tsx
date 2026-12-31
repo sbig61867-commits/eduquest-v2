@@ -51,6 +51,7 @@ export function Sidebar({ nav, items = [] }: SidebarProps) {
   const locale = useLocale() as Locale
   const pathname = usePathname()
   const router = useRouter()
+  const lastWarmup = useRef<{ path: string; href: string; at: number } | null>(null)
   const { sidebarOpen, toggleSidebar, restoreSidebar, mobileNavOpen, setMobileNavOpen } = useUIStore()
   const { tenant } = useAuthStore()
   const terms = getTerms(tenant?.institution_type, locale)
@@ -119,7 +120,15 @@ export function Sidebar({ nav, items = [] }: SidebarProps) {
     // loading skeleton. Hover, keyboard focus or a touch now prefetch that one link
     // (the router's segment cache dedupes repeats); a click without either still
     // navigates normally.
-    const prefetch = () => router.prefetch(item.href)
+    const prefetch = () => {
+      if (isActive) return
+      // Touch, mouse enter and focus can all fire for one interaction.
+      const last = lastWarmup.current
+      const at = performance.now()
+      if (last?.path === pathname && last.href === item.href && at - last.at < 1000) return
+      lastWarmup.current = { path: pathname, href: item.href, at }
+      router.prefetch(item.href)
+    }
     return (
       <Link
         key={item.href}
@@ -159,7 +168,7 @@ export function Sidebar({ nav, items = [] }: SidebarProps) {
       )}
 
       <aside ref={asideRef} className={cn(
-        'fixed start-0 top-0 h-full bg-surface border-e border-line flex flex-col transition-[width,transform] duration-200 z-50',
+        'academic-nav fixed start-0 top-0 h-full bg-surface border-e border-line flex flex-col transition-[width,transform] duration-200 z-50',
         // Mobile: off-canvas drawer, always full width when open. The hidden
         // transform is scoped with max-lg: rather than overridden by a later
         // lg:translate-x-0 — `rtl:` and `lg:` are both single-variant utilities,

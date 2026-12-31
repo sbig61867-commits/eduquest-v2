@@ -236,6 +236,9 @@
       "commentHint": "The student sees it once the grading is published.",
       "saveComment": "Save comment",
       "followUp": "Individual task for this student",
+      "checkSimilarity": "Check answer similarity",
+      "noSimilarity": "No notable similarities found",
+      "loadingAnswer": "Loading response…",
       "similarity": {
         "title": "{count, plural, one {1 pair of students with strikingly similar answers} other {{count} pairs of students with strikingly similar answers}}",
         "note": "A hint to look closer, not proof of cheating. Pairs are listed when they share several identical wrong answers, especially rare ones, or nearly identical written answers. Right answers never count: students who know the material agree by knowledge.",

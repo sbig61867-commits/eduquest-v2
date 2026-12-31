@@ -8,10 +8,8 @@ import { Modal } from '@/components/ui/modal'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { toast } from '@/components/ui/toast'
-import {
-  Plus, BookOpen, Layers, Users, Pencil, Trash2, Eye, EyeOff,
-  GraduationCap, Upload, Sparkles, ChevronDown, ChevronUp, FileText, Check
-} from 'lucide-react'
+import { Presentation, Plus, BookOpen, Layers, Users, Pencil, Trash2, Eye, EyeOff,
+  GraduationCap, Upload, Sparkles, ChevronDown, ChevronUp, FileText, Check } from 'lucide-react'
 import { formatDate } from '@/lib/utils'
 import { AiProgress } from '@/components/shared/ai-progress'
 import { useTranslations, useLocale } from 'next-intl'
@@ -205,7 +203,7 @@ export function CoursesClient({ initialCourses }: Props) {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="academic-page-teacher space-y-6">
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
@@ -280,7 +278,7 @@ export function CoursesClient({ initialCourses }: Props) {
       )}
 
       {/* Manual create modal */}
-      <Modal open={showAdd} onClose={() => setShowAdd(false)} title={t('courses.modal.title')}>
+      <Modal icon={<BookOpen size={21} />} open={showAdd} onClose={() => setShowAdd(false)} title={t('courses.modal.title')}>
         <form onSubmit={handleCreate} className="space-y-4">
           <Input
             label={t('courses.modal.nameLabel')}
@@ -336,7 +334,7 @@ export function CoursesClient({ initialCourses }: Props) {
       </Modal>
 
       {/* PPTX Import Modal */}
-      <Modal open={showPptx} onClose={() => { if (!pptxLoading && !creating) setShowPptx(false) }} title={t('courses.pptxModal.title')} size="xl">
+      <Modal icon={<Presentation size={21} />} open={showPptx} onClose={() => { if (!pptxLoading && !creating) setShowPptx(false) }} title={t('courses.pptxModal.title')} size="xl">
         {/* Step indicator */}
         <div className="flex items-center gap-2 mb-6">
           {STEPS.map((step, i) => (

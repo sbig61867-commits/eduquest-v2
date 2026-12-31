@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useCallback } from 'react'
+import { useState, useCallback, useRef } from 'react'
 import { useTranslations } from 'next-intl'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
@@ -23,49 +23,51 @@ interface QuickData {
 }
 
 export function StudentQuickAccessPanel() {
+  const id = useAuthStore(state => state.user?.id)
+  return <QuickPanel key={id} studentId={id} />
+}
+
+function QuickPanel({ studentId }: { studentId: string | undefined }) {
+  const fetching = useRef(false)
   const t = useTranslations('student.widgets.quick')
   const [open, setOpen] = useState(false)
   const [data, setData] = useState<QuickData | null>(null)
   const [loading, setLoading] = useState(false)
-  const { user } = useAuthStore()
   const router = useRouter()
   const supabase = createClient()
 
   const fetchData = useCallback(async () => {
-    if (!user?.id) return
+    if (!studentId || fetching.current) return
+    fetching.current = true
     setLoading(true)
     try {
-      // Active groups the student belongs to (needed for lessons; an archived group is hidden)
-      const { data: groupRows } = await supabase
-        .from('group_students')
-        .select('group_id, groups!inner(is_active)')
-        .eq('student_id', user.id)
-        .eq('groups.is_active', true)
-      const groupIds = (groupRows ?? []).map(r => r.group_id)
+      // These reads are independent. Only titles need the membership IDs.
+      const lessons = async () => {
+        const { data } = await supabase.from('group_students')
+          .select('group_id, groups!inner(is_active)')
+          .eq('student_id', studentId)
+          .eq('groups.is_active', true)
 
-      // Fetch course IDs first, then titles
-      const { data: enrollments } = await supabase
-        .from('course_enrollments')
-        .select('course_id')
-        .eq('student_id', user.id)
-        .limit(6)
-      const courseIds = (enrollments ?? []).map((e: { course_id: string }) => e.course_id)
-
+        const groupIds = (data ?? []).map(r => r.group_id)
+        if (!groupIds.length) return { data: [] }
+        return supabase.from('lessons')
+          .select('id, title')
+          .eq('is_published', true)
+          .in('group_id', groupIds)
+          .order('created_at', { ascending: false })
+          .limit(5)
+      }
+      const courses = async () => {
+        const { data } = await supabase.from('course_enrollments')
+          .select('course_id')
+          .eq('student_id', studentId)
+          .limit(6)
+        const courseIds = (data ?? []).map(e => e.course_id)
+        if (!courseIds.length) return { data: [] }
+        return supabase.from('courses').select('id, title').in('id', courseIds).eq('is_published', true)
+      }
       const [coursesRes, lessonsRes, examsRes] = await Promise.all([
-        courseIds.length > 0
-          ? supabase.from('courses').select('id, title').in('id', courseIds).eq('is_published', true)
-          : Promise.resolve({ data: [] }),
-        groupIds.length > 0
-          ? supabase
-              .from('lessons')
-              .select('id, title')
-              .eq('is_published', true)
-              .in('group_id', groupIds)
-              .order('created_at', { ascending: false })
-              .limit(5)
-          : Promise.resolve({ data: [] }),
-        // Metadata only: this panel shows five titles.
-        loadExamPreview(supabase, 'quick'),
+        courses(), lessons(), loadExamPreview(supabase, 'quick'),
       ])
 
       setData({
@@ -74,9 +76,10 @@ export function StudentQuickAccessPanel() {
         exams:   examsRes.data.slice(0, 5).map((e): ExamItem => ({ id: e.id, title: e.title, due_date: e.ends_at })),
       })
     } finally {
+      fetching.current = false
       setLoading(false)
     }
-  }, [user?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [studentId, supabase])
 
   // Fetching is triggered from the toggle handler below, not from an effect
   // reacting to `open` — calling setState (via fetchData) synchronously inside
@@ -112,11 +115,8 @@ export function StudentQuickAccessPanel() {
       {/* Toggle button — fixed to right edge */}
       <button
         onClick={() => {
-          setOpen(v => {
-            const next = !v
-            if (next && !data) fetchData()
-            return next
-          })
+          if (!open && !data) void fetchData()
+          setOpen(!open)
         }}
         className={cn(
           'fixed end-0 top-1/2 -translate-y-1/2 z-40',
@@ -125,6 +125,8 @@ export function StudentQuickAccessPanel() {
           'rounded-s-xl p-2.5 shadow-lg',
           open && 'end-72',
         )}
+        disabled={!studentId}
+        aria-expanded={open}
         title={open ? t('close') : t('open')}
       >
         {open
@@ -181,6 +183,7 @@ export function StudentQuickAccessPanel() {
 
         <div className="p-3 border-t border-slate-800">
           <button
+            disabled={loading}
             onClick={fetchData}
             className="w-full text-xs text-slate-500 hover:text-slate-300 transition-colors py-1"
           >

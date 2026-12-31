@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { useTranslations, useLocale } from 'next-intl'
 import type { Locale } from '@/i18n/config'
 import { useRouter } from 'next/navigation'
-import { Plus, Pencil, Archive, ChevronRight, CalendarRange, Star } from 'lucide-react'
+import { CalendarDays, Plus, Pencil, Archive, ChevronRight, CalendarRange, Star } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Modal } from '@/components/ui/modal'
@@ -141,7 +141,7 @@ export function AcademicClient({ terms: t, initialUnits, initialTerms }: Props) 
     `px-4 py-2 rounded-lg text-sm font-medium transition-colors ${active ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-white hover:bg-slate-800'}`
 
   return (
-    <div className="space-y-6">
+    <div className="academic-page-institution space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-2xl font-bold text-white">{tr('title')}</h2>
@@ -155,8 +155,8 @@ export function AcademicClient({ terms: t, initialUnits, initialTerms }: Props) 
       </div>
 
       <div className="flex gap-2">
-        <button className={tabClass(tab === 'units')} onClick={() => setTab('units')}>{tr('unitsTab', { l1: t.unitsL1, l2: t.unitsL2 })}</button>
-        <button className={tabClass(tab === 'terms')} onClick={() => setTab('terms')}>{t.terms}</button>
+        <button aria-pressed={tab === 'units'} className={tabClass(tab === 'units')} onClick={() => setTab('units')}>{tr('unitsTab', { l1: t.unitsL1, l2: t.unitsL2 })}</button>
+        <button aria-pressed={tab === 'terms'} className={tabClass(tab === 'terms')} onClick={() => setTab('terms')}>{t.terms}</button>
       </div>
 
       {tab === 'units' && (
@@ -272,7 +272,7 @@ export function AcademicClient({ terms: t, initialUnits, initialTerms }: Props) 
         )}
       </Modal>
 
-      <Modal open={!!termForm} onClose={() => setTermForm(null)} title={tr(termForm?.id ? 'editTerm' : 'addTerm', { term: t.term })}>
+      <Modal icon={<CalendarDays size={21} />} open={!!termForm} onClose={() => setTermForm(null)} title={tr(termForm?.id ? 'editTerm' : 'addTerm', { term: t.term })}>
         {termForm && (
           <form onSubmit={saveTerm} className="space-y-4">
             <Input label={tr('name')} value={termForm.name} maxLength={120} required placeholder="2026–2027 · 1"

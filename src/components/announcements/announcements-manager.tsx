@@ -17,7 +17,7 @@ import { InterestedList } from '@/components/announcements/interested-list'
 import { type AnnouncementAudience } from '@/lib/announcement-audience'
 import { prepareImageForUpload, ImagePrepError } from '@/lib/prepare-image'
 import { buildContactUrl, parseContactUrl, CONTACT_TYPES, type ContactType } from '@/lib/announcement-contact'
-import { Megaphone, Plus, Trash2, Eye, EyeOff, ImagePlus, X, Users, Globe, Pencil, Palette, Sparkles, GraduationCap, Building2, Lock, MessageCircle, Phone, Mail, Link2, Search, Copy, CalendarPlus, Pin, PinOff, Hand, MousePointerClick } from 'lucide-react'
+import { ContactRound, Megaphone, Plus, Trash2, Eye, EyeOff, ImagePlus, X, Users, Globe, Pencil, Palette, Sparkles, GraduationCap, Building2, Lock, MessageCircle, Phone, Mail, Link2, Search, Copy, CalendarPlus, Pin, PinOff, Hand, MousePointerClick } from 'lucide-react'
 
 interface CopySuggestion { title: string; body: string; cta_label: string }
 
@@ -617,7 +617,7 @@ export function AnnouncementsManager({ announcements, groups, canTargetUniversit
         </div>
       )}
 
-      <Modal open={designing} onClose={() => setDesigning(false)} title={t('designerTitle')} size="xl">
+      <Modal icon={<Megaphone size={21} />} open={designing} onClose={() => setDesigning(false)} title={t('designerTitle')} size="xl">
         {designing && (
           <BannerDesigner
             initialHeadline={form.title}
@@ -628,7 +628,7 @@ export function AnnouncementsManager({ announcements, groups, canTargetUniversit
         )}
       </Modal>
 
-      <Modal open={!!interestFor} onClose={() => setInterestFor(null)} title={interestFor ? t('interest.title', { title: interestFor.title }) : ''} size="lg">
+      <Modal icon={<ContactRound size={21} />} open={!!interestFor} onClose={() => setInterestFor(null)} title={interestFor ? t('interest.title', { title: interestFor.title }) : ''} size="lg">
         {interestFor && <InterestedList announcementId={interestFor.id} title={interestFor.title} />}
       </Modal>
 

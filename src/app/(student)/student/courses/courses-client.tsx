@@ -54,7 +54,7 @@ export function StudentCoursesClient({ courses, progressMap, groupsByCourse = {}
 
   if (courses.length === 0 && pastCourses.length === 0) {
     return (
-      <div className="space-y-6">
+      <div className="academic-page-student-courses space-y-6">
         <div>
           <h2 className="text-2xl font-bold text-white">{t('title')}</h2>
           <p className="text-slate-400 mt-1">{t('centre')}</p>
@@ -69,13 +69,13 @@ export function StudentCoursesClient({ courses, progressMap, groupsByCourse = {}
   }
 
   return (
-    <div className="space-y-6">
+    <div className="academic-page-student-courses space-y-6">
       <div>
         <h2 className="text-2xl font-bold text-white">{t('title')}</h2>
         <p className="text-slate-400 mt-1">{t('enrolledSummary', { count: courses.length })}</p>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+      <div className="student-course-grid grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
         {courses.map(course => {
           const progress = progressMap[course.id]
           const pct = progress?.percent ?? 0
@@ -83,7 +83,7 @@ export function StudentCoursesClient({ courses, progressMap, groupsByCourse = {}
           return (
             <div
               key={course.id}
-              className="bg-slate-900 border border-slate-800 rounded-xl p-5 hover:border-slate-700 transition-colors flex flex-col"
+              className="student-course bg-slate-900 border border-slate-800 rounded-xl p-5 hover:border-slate-700 transition-colors flex flex-col"
             >
               {/* Icon (group picture when the student's group has one) + structure badge */}
               <div className="flex items-start justify-between mb-3">
@@ -91,11 +91,11 @@ export function StudentCoursesClient({ courses, progressMap, groupsByCourse = {}
                   // eslint-disable-next-line @next/next/no-img-element
                   ? <img src={groupsByCourse[course.id]!.find(g => g.image_url)!.image_url!} alt="" className="w-14 h-14 rounded-xl object-cover" />
                   : (
-                    <div className="w-10 h-10 rounded-xl bg-violet-600/20 flex items-center justify-center">
+                    <div className="student-course-mark w-10 h-10 rounded-xl bg-violet-600/20 flex items-center justify-center">
                       <GraduationCap className="w-5 h-5 text-violet-400" />
                     </div>
                   )}
-                <span className="text-xs px-2 py-1 rounded-full bg-slate-800 text-slate-400 flex items-center gap-1">
+                <span className="student-course-level text-xs px-2 py-1 rounded-full bg-slate-800 text-slate-400 flex items-center gap-1">
                   {course.has_levels ? <Layers className="w-3 h-3" /> : <BookOpen className="w-3 h-3" />}
                   {course.has_levels ? t('levelled') : t('flat')}
                 </span>
@@ -137,9 +137,9 @@ export function StudentCoursesClient({ courses, progressMap, groupsByCourse = {}
                     </span>
                     <span className="text-xs font-medium text-slate-300">{pct}%</span>
                   </div>
-                  <div className="w-full bg-slate-800 rounded-full h-1.5">
+                  <div className="student-course-progress-track w-full bg-slate-800 rounded-full h-1.5">
                     <div
-                      className="bg-violet-500 h-1.5 rounded-full transition-all"
+                      className="student-course-progress-fill h-1.5 rounded-full transition-all"
                       style={{ width: `${pct}%` }}
                     />
                   </div>

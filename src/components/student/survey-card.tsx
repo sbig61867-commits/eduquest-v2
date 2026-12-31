@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { useTranslations } from 'next-intl'
-import { Star, ClipboardList } from 'lucide-react'
+import { ListChecks, Star, ClipboardList } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Modal } from '@/components/ui/modal'
 import { toast } from '@/components/ui/toast'
@@ -67,14 +67,14 @@ export function SurveyCard({ initialSurvey }: { initialSurvey?: PendingSurvey | 
         <Button size="sm" onClick={() => setOpen(true)}>{t('start')}</Button>
       </div>
 
-      <Modal open={open} onClose={() => setOpen(false)} title={t('modalTitle')}>
-        <div className="space-y-5">
+      <Modal icon={<ListChecks size={21} />} open={open} onClose={() => setOpen(false)} title={t('modalTitle')}>
+        <div className="student-feedback space-y-5">
           <div>
             <label className="block text-sm font-medium text-slate-300 mb-2">{t('ease')}</label>
-            <div className="flex gap-1">
+            <div className="rating-scale">
               {[1, 2, 3, 4, 5].map(n => (
-                <button key={n} type="button" onClick={() => setEaseRating(n)} className="p-1">
-                  <Star className={`w-7 h-7 ${n <= easeRating ? 'fill-amber-400 text-amber-400' : 'text-slate-600'}`} />
+                <button key={n} type="button" aria-label={`${t('ease')} ${n}/5`} aria-pressed={easeRating === n} onClick={() => setEaseRating(n)}>
+                  <Star className={`w-7 h-7 ${n <= easeRating ? 'fill-amber-400 text-amber-400' : 'text-fg-2'}`} />
                 </button>
               ))}
             </div>
@@ -83,23 +83,23 @@ export function SurveyCard({ initialSurvey }: { initialSurvey?: PendingSurvey | 
           <div>
             <label className="block text-sm font-medium text-slate-300 mb-2">{t('prefer')}</label>
             <div className="flex gap-2">
-              <Button type="button" size="sm" variant={preferPlatform === true ? 'primary' : 'secondary'} onClick={() => setPreferPlatform(true)}>{t('yes')}</Button>
-              <Button type="button" size="sm" variant={preferPlatform === false ? 'primary' : 'secondary'} onClick={() => setPreferPlatform(false)}>{t('no')}</Button>
+              <Button type="button" size="sm" aria-pressed={preferPlatform === true} variant={preferPlatform === true ? 'primary' : 'secondary'} onClick={() => setPreferPlatform(true)}>{t('yes')}</Button>
+              <Button type="button" size="sm" aria-pressed={preferPlatform === false} variant={preferPlatform === false ? 'primary' : 'secondary'} onClick={() => setPreferPlatform(false)}>{t('no')}</Button>
             </div>
           </div>
 
           <div>
             <label className="block text-sm font-medium text-slate-300 mb-2">{t('recommend')}</label>
             <div className="flex gap-2">
-              <Button type="button" size="sm" variant={recommend === true ? 'primary' : 'secondary'} onClick={() => setRecommend(true)}>{t('yes')}</Button>
-              <Button type="button" size="sm" variant={recommend === false ? 'primary' : 'secondary'} onClick={() => setRecommend(false)}>{t('no')}</Button>
+              <Button type="button" size="sm" aria-pressed={recommend === true} variant={recommend === true ? 'primary' : 'secondary'} onClick={() => setRecommend(true)}>{t('yes')}</Button>
+              <Button type="button" size="sm" aria-pressed={recommend === false} variant={recommend === false ? 'primary' : 'secondary'} onClick={() => setRecommend(false)}>{t('no')}</Button>
             </div>
           </div>
 
           <div className="space-y-1.5">
             <label className="block text-sm font-medium text-slate-300">{t('bestFeature')}</label>
             <input
-              value={bestFeature} onChange={e => setBestFeature(e.target.value)} maxLength={500}
+              aria-label={t('bestFeature')} value={bestFeature} onChange={e => setBestFeature(e.target.value)} maxLength={500}
               className="w-full px-4 py-2.5 rounded-lg bg-slate-800 border border-slate-700 text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
               placeholder={t('bestFeaturePlaceholder')}
             />
@@ -108,7 +108,7 @@ export function SurveyCard({ initialSurvey }: { initialSurvey?: PendingSurvey | 
           <div className="space-y-1.5">
             <label className="block text-sm font-medium text-slate-300">{t('problem')}</label>
             <input
-              value={problemFaced} onChange={e => setProblemFaced(e.target.value)} maxLength={500}
+              aria-label={t('problem')} value={problemFaced} onChange={e => setProblemFaced(e.target.value)} maxLength={500}
               className="w-full px-4 py-2.5 rounded-lg bg-slate-800 border border-slate-700 text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
               placeholder={t('optional')}
             />
@@ -117,7 +117,7 @@ export function SurveyCard({ initialSurvey }: { initialSurvey?: PendingSurvey | 
           <div className="space-y-1.5">
             <label className="block text-sm font-medium text-slate-300">{t('comment')}</label>
             <textarea
-              value={comment} onChange={e => setComment(e.target.value)} rows={3} maxLength={1000}
+              aria-label={t('comment')} value={comment} onChange={e => setComment(e.target.value)} rows={3} maxLength={1000}
               className="w-full px-4 py-2.5 rounded-lg bg-slate-800 border border-slate-700 text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm resize-none"
             />
           </div>

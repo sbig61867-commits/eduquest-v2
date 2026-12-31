@@ -9,7 +9,7 @@ import { Input } from '@/components/ui/input'
 import { Modal } from '@/components/ui/modal'
 import { toast } from '@/components/ui/toast'
 import { confirmDialog } from '@/lib/confirm-dialog'
-import { Plus, Users, Archive, ArchiveRestore, Settings2, BookOpen } from 'lucide-react'
+import { UsersRound, UserRoundCog, ArrowRightLeft, Plus, Users, Archive, ArchiveRestore, Settings2, BookOpen } from 'lucide-react'
 import { RosterModal, type Option } from './roster-modal'
 import { TeacherPicker, type PickedTeacher } from './teacher-picker'
 import { ListPagination } from '@/components/shared/list-pagination'
@@ -182,7 +182,7 @@ export function CenterGroupsClient({ initialGroups, summary, page = 1, pageCount
   }
 
   return (
-    <div className="space-y-6">
+    <div className="academic-page-center space-y-6">
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div>
           <h2 className="text-2xl font-bold text-white">{t('title')}</h2>
@@ -260,7 +260,7 @@ export function CenterGroupsClient({ initialGroups, summary, page = 1, pageCount
       </div>
       <ListPagination page={page} pageCount={pageCount} />
 
-      <Modal open={creating} onClose={() => setCreating(false)} title={t('createTitle')}>
+      <Modal icon={<UsersRound size={21} />} open={creating} onClose={() => setCreating(false)} title={t('createTitle')}>
         <div className="space-y-4">
           <Input label={t('groupName')} value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} />
           <Input label={t('description')} value={form.description} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} />
@@ -295,7 +295,7 @@ export function CenterGroupsClient({ initialGroups, summary, page = 1, pageCount
         onTransfer={member => roster && setTransfer({ group: roster, student: member })}
       />
 
-      <Modal open={!!changingTeacher} onClose={() => setChangingTeacher(null)} title={tp('changeTitle', { name: changingTeacher?.name ?? '' })}>
+      <Modal icon={<UserRoundCog size={21} />} open={!!changingTeacher} onClose={() => setChangingTeacher(null)} title={tp('changeTitle', { name: changingTeacher?.name ?? '' })}>
         {changingTeacher && (
           <TeacherPicker
             key={changingTeacher.id}
@@ -306,7 +306,7 @@ export function CenterGroupsClient({ initialGroups, summary, page = 1, pageCount
         )}
       </Modal>
 
-      <Modal open={!!editing} onClose={() => setEditing(null)} title={t('settingsTitle', { name: editing?.name ?? '' })}>
+      <Modal icon={<Settings2 size={21} />} open={!!editing} onClose={() => setEditing(null)} title={t('settingsTitle', { name: editing?.name ?? '' })}>
         <div className="space-y-4">
           <GroupSettingsFields value={settings} onChange={setSettings} courses={courses} />
           <div className="flex gap-2 justify-end">
@@ -316,7 +316,7 @@ export function CenterGroupsClient({ initialGroups, summary, page = 1, pageCount
         </div>
       </Modal>
 
-      <Modal open={!!transfer} onClose={() => setTransfer(null)} title={t('transferTitle', { name: transfer?.student.full_name ?? '' })}>
+      <Modal icon={<ArrowRightLeft size={21} />} open={!!transfer} onClose={() => setTransfer(null)} title={t('transferTitle', { name: transfer?.student.full_name ?? '' })}>
         <div className="space-y-4">
           <p className="text-slate-400 text-sm">
             {t('transferFrom')} <span className="text-white">{transfer?.group.name}</span>

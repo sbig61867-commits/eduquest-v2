@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Modal } from '@/components/ui/modal'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
-import { Plus, Trash2 } from 'lucide-react'
+import { Flag, Plus, Trash2 } from 'lucide-react'
 import type { FeatureFlag } from '@/types'
 import { useTranslations } from 'next-intl'
 
@@ -48,7 +48,7 @@ export function FeaturesClient({ initialFlags, tenants }: Props) {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap gap-3 items-center justify-between">
         <div>
           <h2 className="text-2xl font-bold text-white">{t('title')}</h2>
           <p className="text-slate-400 mt-1">{t('killSwitchSubtitle')}</p>
@@ -64,7 +64,7 @@ export function FeaturesClient({ initialFlags, tenants }: Props) {
             const flag = flags.find(f => f.name === name && !f.tenant_id)
             const label = t(`items.${name}.label`)
             return (
-              <div key={name} className="bg-slate-900 border border-slate-800 rounded-xl px-5 py-4 flex items-center justify-between gap-4">
+              <div key={name} className="feature-row bg-slate-900 border border-slate-800 rounded-xl px-5 py-4 flex items-center justify-between gap-4">
                 <div>
                   <p className="text-white font-medium">{label}</p>
                   <p className="text-slate-400 text-sm">{t(`items.${name}.description`)}</p>
@@ -94,7 +94,7 @@ export function FeaturesClient({ initialFlags, tenants }: Props) {
           <h3 className="text-slate-400 text-xs uppercase tracking-wider font-medium mb-3">{t('customFlags')}</h3>
           <div className="space-y-2">
             {flags.filter(f => !isGlobal(f.name)).map(flag => (
-              <div key={flag.id} className="bg-slate-900 border border-slate-800 rounded-xl px-5 py-4 flex items-center justify-between gap-4">
+              <div key={flag.id} className="feature-row bg-slate-900 border border-slate-800 rounded-xl px-5 py-4 flex items-center justify-between gap-4">
                 <div>
                   <p className="text-white font-medium font-mono text-sm">{flag.name}</p>
                   {flag.tenant_id && <p className="text-slate-500 text-xs">{t('tenantLabel', { name: tenants.find(x => x.id === flag.tenant_id)?.name ?? flag.tenant_id })}</p>}
@@ -112,7 +112,7 @@ export function FeaturesClient({ initialFlags, tenants }: Props) {
         </div>
       )}
 
-      <Modal open={showAdd} onClose={() => setShowAdd(false)} title={t('addModalTitle')}>
+      <Modal icon={<Flag size={21} />} open={showAdd} onClose={() => setShowAdd(false)} title={t('addModalTitle')}>
         <form onSubmit={handleAdd} className="space-y-4">
           <Input label={t('flagName')} value={form.name} onChange={e => setForm(p => ({ ...p, name: e.target.value }))} required placeholder={'custom_feature_name'} />
           <div className="space-y-1.5">

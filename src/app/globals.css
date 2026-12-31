@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "./design-tokens.css";
+@import "./academic.css";
 
 /* The app is dark-only: every screen is built on hard-coded slate colours.
    `color-scheme: dark` makes native controls (date pickers, selects,

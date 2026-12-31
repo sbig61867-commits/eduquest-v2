@@ -6,7 +6,7 @@ import type { Locale } from '@/i18n/config'
 import type { Role } from '@/types'
 import { getRoleLabel } from '@/lib/utils'
 import { Mail, Link, Plus, X, Copy, Check, Clock, UserCheck, Ban, RefreshCw, Users, UserPlus } from 'lucide-react'
-import type { Invitation } from '@/types'
+import type { OwnerInvitation as InvitationRow, OwnerPage } from '@/lib/data/owner-invitations'
 import { formatDate } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth-store'
 import { getTerms } from '@/lib/terminology'
@@ -15,6 +15,7 @@ import { checkNameParts, EMPTY_NAME_PARTS, type NameParts } from '@/lib/person-n
 import { FourPartNameFields } from '@/components/shared/four-part-name-fields'
 
 interface Props {
+  initialPage?: Promise<OwnerPage | null>
   callerRole: 'super_admin' | 'university_admin' | 'teacher'
   tenants: { id: string; name: string }[]
   groups:  { id: string; name: string }[]
@@ -47,13 +48,7 @@ const STATUS_ICONS: Record<string, React.ReactNode> = {
   depleted:  <Users className="w-3 h-3" />,
 }
 
-type InvitationRow = Invitation & {
-  is_public?: boolean
-  max_uses?: number | null
-  use_count?: number
-}
-
-export function InvitationsClient({ callerRole, tenants, groups }: Props) {
+export function InvitationsClient({ callerRole, tenants, groups, initialPage }: Props) {
   const t = useTranslations('staff.invitations')
   const locale = useLocale() as Locale
   const [invitations, setInvitations] = useState<InvitationRow[]>([])
@@ -123,28 +118,44 @@ export function InvitationsClient({ callerRole, tenants, groups }: Props) {
     if (newRole !== 'student') setDirect(false)
   }
 
-  const load = useCallback(async () => {
-    setLoading(true)
-    const res = await fetch('/api/invitations')
-    const data = await res.json()
-    setInvitations(data.invitations ?? [])
-    setSeats(data.seats ?? null)
-    setLoading(false)
-  }, [])
+  const common = useTranslations('common')
+  const [page, setPage] = useState(1)
+  const [hasMore, setHasMore] = useState(false)
+  const [failedPage, setFailedPage] = useState<number | null>(null)
+  const generation = useRef(0)
+  const owner = callerRole === 'super_admin'
 
+  const readPage = useCallback((target: number, seed?: Promise<OwnerPage | null>) => {
+    const current = ++generation.current
+    const response = seed ?? fetch(owner ? '/api/invitations?ownerPage=' + target : '/api/invitations')
+      .then(res => res.ok ? res.json() : null)
+    // React Flight thenables do not return a chainable promise from .then().
+    return Promise.resolve(response).then(data => {
+      if (generation.current !== current) return
+      if (!data || !Array.isArray(data.invitations)) throw new Error()
+      setFailedPage(null)
+      setInvitations(data.invitations)
+      setSeats(data.seats ?? null)
+      setHasMore(Boolean(data.hasMore))
+      setPage(target)
+    }).catch(() => {
+      if (generation.current === current) setFailedPage(target)
+    }).finally(() => {
+      if (generation.current === current) setLoading(false)
+    })
+  }, [owner])
+
+  function load(target = 1) {
+    setLoading(true)
+    setFailedPage(null)
+    return readPage(target)
+  }
+
+  const cancelPending = useCallback(() => { generation.current++ }, [])
   useEffect(() => {
-    let cancelled = false
-    fetch('/api/invitations')
-      .then(r => r.json())
-      .then(data => {
-        if (!cancelled) {
-          setInvitations(data.invitations ?? [])
-          setSeats(data.seats ?? null)
-          setLoading(false)
-        }
-      })
-    return () => { cancelled = true }
-  }, [])
+    void readPage(1, initialPage)
+    return cancelPending
+  }, [initialPage, readPage, cancelPending])
 
   async function createInvitation(e: React.FormEvent) {
     e.preventDefault()
@@ -181,7 +192,6 @@ export function InvitationsClient({ callerRole, tenants, groups }: Props) {
     setGroupId('')
     setMaxUses('')
     setCreating(false)
-    setLoading(true)
     void load()
   }
 
@@ -236,8 +246,7 @@ export function InvitationsClient({ callerRole, tenants, groups }: Props) {
 
   async function revoke(id: string) {
     await fetch(`/api/invitations/${id}`, { method: 'PATCH' })
-    setLoading(true)
-    void load()
+    void load(page)
   }
 
   async function copyLink(inv: InvitationRow) {
@@ -274,7 +283,7 @@ export function InvitationsClient({ callerRole, tenants, groups }: Props) {
         </div>
         <div className="flex gap-2">
           <button
-            onClick={load}
+            onClick={() => void load(page)}
             className="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
           >
             <RefreshCw className="w-4 h-4" />
@@ -608,8 +617,10 @@ export function InvitationsClient({ callerRole, tenants, groups }: Props) {
       )}
 
       {/* Invitations Table */}
-      <div className="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
-        {loading ? (
+      <div className="bg-slate-900 border border-slate-800 rounded-xl overflow-x-auto">
+        {failedPage !== null ? (
+          <div role="alert" className="p-4">{common('state.error')} <button className="eq-focus p-2 underline" onClick={() => void load(failedPage)}>{common('actions.retry')}</button></div>
+        ) : loading ? (
           <div className="flex items-center justify-center py-16">
             <div className="w-6 h-6 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" />
           </div>
@@ -708,6 +719,13 @@ export function InvitationsClient({ callerRole, tenants, groups }: Props) {
           </table>
         )}
       </div>
+      {owner && (page > 1 || hasMore) && (
+        <div className="flex items-center justify-center gap-4">
+          <button className="eq-focus p-2 disabled:opacity-50" disabled={loading || page <= 1} onClick={() => void load(page - 1)}>{common('pagination.prev')}</button>
+          <span aria-live="polite">{page}</span>
+          <button className="eq-focus p-2 disabled:opacity-50" disabled={loading || !hasMore} onClick={() => void load(page + 1)}>{common('pagination.next')}</button>
+        </div>
+      )}
     </div>
   )
 }

@@ -142,8 +142,9 @@ interface RawStudentSlot {
  * Student view. Students get no direct row read on schedules; this RPC
  * applies publication state and group enrolment server-side.
  */
-export async function loadStudentSchedule(supabase: SupabaseClient): Promise<ScheduleSlot[]> {
-  const { data } = await supabase.rpc('get_student_schedule')
+export async function loadStudentSchedule(supabase: SupabaseClient, throwOnError = false): Promise<ScheduleSlot[]> {
+  const { data, error } = await supabase.rpc('get_student_schedule')
+  if (throwOnError && error) throw error
   return ((data ?? []) as unknown as RawStudentSlot[]).map<ScheduleSlot>(r => ({
     id: r.slot_id,
     day_of_week: r.day_of_week,

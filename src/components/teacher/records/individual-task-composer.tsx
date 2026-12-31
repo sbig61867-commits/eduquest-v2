@@ -3,7 +3,7 @@
 import { useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useTranslations } from 'next-intl'
-import { Camera, ImagePlus, Plus, Send, Sparkles, Trash2, X } from 'lucide-react'
+import { NotebookPen, Camera, ImagePlus, Plus, Send, Sparkles, Trash2, X } from 'lucide-react'
 import { Modal } from '@/components/ui/modal'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -91,7 +91,7 @@ export function IndividualTaskComposer({ open, onClose, groupId, student, source
   async function loadPlatformAnswer() {
     if (!sourceId) return
     setBusy('answer')
-    const res = await fetch(`/api/exams/results?exam_id=${sourceId}`)
+    const res = await fetch(`/api/exams/results?exam_id=${encodeURIComponent(sourceId)}&compose=1&student_id=${encodeURIComponent(student.id)}`)
     const data = await res.json().catch(() => ({}))
     setBusy('')
     if (!res.ok) { toast.error(data.error ?? t('answerLoadFailed')); return }
@@ -166,7 +166,7 @@ export function IndividualTaskComposer({ open, onClose, groupId, student, source
   const working = busy !== ''
 
   return (
-    <Modal open={open} onClose={() => !working && onClose()} title={t('title', { name: student.name })} size="xl">
+    <Modal icon={<NotebookPen size={21} />} open={open} onClose={() => !working && onClose()} title={t('title', { name: student.name })} size="xl">
       <div className="space-y-6 max-h-[75vh] overflow-y-auto pe-1">
         {/* 1 — what the student wrote */}
         <section className="space-y-3 rounded-xl border border-slate-700 p-4">

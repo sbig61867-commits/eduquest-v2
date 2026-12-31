@@ -4,7 +4,7 @@ import { useAuthStore } from '@/stores/auth-store'
 import { useUIStore } from '@/stores/ui-store'
 import { getRoleLabel } from '@/lib/utils'
 import { getStudentTrack } from '@/lib/student-track'
-import { Menu, ChevronLeft } from 'lucide-react'
+import { Hand, Menu, ChevronLeft } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useTranslations, useLocale } from 'next-intl'
 import type { Locale } from '@/i18n/config'
@@ -71,7 +71,7 @@ export function Header({ nav }: HeaderProps) {
 
   return (
     <>
-    <header className="sticky top-0 h-16 bg-canvas border-b border-line flex items-center justify-between gap-3 px-4 lg:px-6 z-30">
+    <header className="academic-head sticky top-0 h-16 bg-canvas border-b border-line flex items-center justify-between gap-3 px-4 lg:px-6 z-30">
       <div className="flex items-center gap-3 min-w-0">
         <button
           type="button"
@@ -86,7 +86,7 @@ export function Header({ nav }: HeaderProps) {
             <ol className="flex items-center gap-1.5 min-w-0 text-body-sm">
               {roleLabel && (
                 <li className="hidden md:flex items-center gap-1.5 shrink-0">
-                  <Link href={nav!.home.href} className="eq-focus rounded-control text-fg-3 hover:text-fg">{roleLabel}</Link>
+                  <Link href={nav!.home.href} prefetch={false} className="eq-focus rounded-control text-fg-3 hover:text-fg">{roleLabel}</Link>
                   {sep}
                 </li>
               )}
@@ -98,7 +98,7 @@ export function Header({ nav }: HeaderProps) {
               )}
               <li className="flex items-center gap-1.5 min-w-0">
                 {crumb.deeper
-                  ? <Link href={crumb.item.href} className="eq-focus rounded-control text-fg-3 hover:text-fg truncate">{itemLabel}</Link>
+                  ? <Link href={crumb.item.href} prefetch={false} className="eq-focus rounded-control text-fg-3 hover:text-fg truncate">{itemLabel}</Link>
                   : <span aria-current="page" className="text-fg font-medium truncate">{itemLabel}</span>}
               </li>
               {detail.map((part, i) => (
@@ -145,7 +145,7 @@ export function Header({ nav }: HeaderProps) {
     </header>
     {/* Outside <header>, so the modal never inherits the header's stacking context. */}
     {user && (
-      <Modal open={welcome} onClose={() => setWelcome(false)} title={tAccount('welcomeTitle')}>
+      <Modal icon={<Hand size={21} />} open={welcome} onClose={() => setWelcome(false)} title={tAccount('welcomeTitle')}>
         <p className="text-fg-3 text-body-sm mb-4">{tAccount('welcomeBody')}</p>
         <AccountPanel user={user} tenant={tenant} />
         <button type="button" onClick={() => setWelcome(false)}

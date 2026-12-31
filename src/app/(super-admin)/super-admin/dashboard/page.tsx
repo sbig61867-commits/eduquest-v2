@@ -4,7 +4,7 @@ import { createClient } from '@/lib/supabase/server'
 import { getTranslations, getLocale } from 'next-intl/server'
 import type { Locale } from '@/i18n/config'
 import Link from 'next/link'
-import { Building2, Users, Flag, ShieldCheck } from 'lucide-react'
+import { Building2, Users, Flag, ShieldCheck, ArrowRight, Clock3 } from 'lucide-react'
 import { formatDate } from '@/lib/utils'
 
 interface TenantRow { id: string; name: string; created_at: string }
@@ -28,14 +28,14 @@ export default async function SuperAdminDashboard() {
   ])
 
   const cards = [
-    { label: t('cards.tenants'), value: stats.tenants, icon: Building2, color: 'text-blue-400', bg: 'bg-blue-500/10' },
-    { label: t('cards.users'), value: stats.users, icon: Users, color: 'text-emerald-400', bg: 'bg-emerald-500/10' },
-    { label: t('cards.features'), value: '12', icon: Flag, color: 'text-violet-400', bg: 'bg-violet-500/10' },
-    { label: t('cards.auditToday'), value: '0', icon: ShieldCheck, color: 'text-amber-400', bg: 'bg-amber-500/10' },
+    { href: '/super-admin/tenants', label: t('cards.tenants'), value: stats.tenants, icon: Building2, color: 'text-blue-400', bg: 'bg-blue-500/10' },
+    { href: '/super-admin/users', label: t('cards.users'), value: stats.users, icon: Users, color: 'text-emerald-400', bg: 'bg-emerald-500/10' },
+    { href: '/super-admin/features', label: t('cards.features'), value: null, icon: Flag, color: 'text-violet-400', bg: 'bg-violet-500/10' },
+    { href: '/super-admin/audit', label: t('cards.auditToday'), value: null, icon: ShieldCheck, color: 'text-amber-400', bg: 'bg-amber-500/10' },
   ]
 
   return (
-    <div className="space-y-6">
+    <div className="academic-dashboard academic-super-admin space-y-6">
       <div>
         <h2 className="text-2xl font-bold text-white">{t('title')}</h2>
         <p className="text-slate-400 mt-1">{t('subtitle')}</p>
@@ -45,15 +45,27 @@ export default async function SuperAdminDashboard() {
         {cards.map((card) => {
           const Icon = card.icon
           return (
-            <div key={card.label} className="bg-slate-900 border border-slate-800 rounded-xl p-5">
+            <Link href={card.href} prefetch={false} key={card.label} className="bg-slate-900 border border-slate-800 rounded-xl p-5">
               <div className="flex items-center justify-between mb-4">
                 <p className="text-slate-400 text-sm">{card.label}</p>
                 <div className={`p-2 rounded-lg ${card.bg}`}>
                   <Icon className={`w-5 h-5 ${card.color}`} />
                 </div>
               </div>
-              <p className="text-3xl font-bold text-white">{card.value}</p>
-            </div>
+              {card.value !== null ? (
+                <p className="text-3xl font-bold text-white">{card.value}</p>
+              ) : card.href === '/super-admin/features' ? (
+                <span className="inline-flex items-center gap-2 text-sm font-semibold text-fg">
+                  {t('cards.manageFeatures')}
+                  <ArrowRight aria-hidden="true" className="size-4 rtl:rotate-180" />
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-2 text-sm text-fg-2">
+                  <Clock3 aria-hidden="true" className="size-4" />
+                  {t('cards.comingSoon')}
+                </span>
+              )}
+            </Link>
           )
         })}
       </div>

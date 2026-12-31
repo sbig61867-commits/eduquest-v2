@@ -42,9 +42,24 @@ function ShowcasePanel({ copy }: { copy: Showcase }) {
   const n = copy.slides.length
 
   useEffect(() => {
-    if (paused || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    const id = window.setInterval(() => setSlide(s => (s + 1) % n), SLIDE_MS)
-    return () => window.clearInterval(id)
+    if (paused || n < 2) return
+    // The showcase is hidden below lg. Keep its timer off there and in background tabs.
+    const visible = window.matchMedia('(min-width: 64rem) and (prefers-reduced-motion: no-preference)')
+    let timer: number | undefined
+    const sync = () => {
+      window.clearInterval(timer)
+      if (visible.matches && !document.hidden) {
+        timer = window.setInterval(() => setSlide(s => (s + 1) % n), SLIDE_MS)
+      }
+    }
+    sync()
+    visible.addEventListener?.('change', sync)
+    document.addEventListener('visibilitychange', sync)
+    return () => {
+      window.clearInterval(timer)
+      visible.removeEventListener?.('change', sync)
+      document.removeEventListener('visibilitychange', sync)
+    }
   }, [paused, n])
 
   const cards = [
@@ -125,8 +140,8 @@ function LoginForm() {
   const prefillEmail = searchParams.get('email') ?? ''
   const registered = searchParams.get('registered') === 'true'
 
-  const [email, setEmail] = useState(prefillEmail)
-  const [password, setPassword] = useState('')
+  const emailInput = useRef<HTMLInputElement>(null)
+  const passwordInput = useRef<HTMLInputElement>(null)
   const [showPassword, setShowPassword] = useState(false)
   const [capsLock, setCapsLock] = useState(false)
   const [error, setError] = useState('')
@@ -141,6 +156,18 @@ function LoginForm() {
   // One sign-in at a time: a quick double tap sent two password grants (seen
   // in the auth logs), each a full round trip on a slow network.
   const submitting = useRef(false)
+  const [pendingPath, setPendingPath] = useState('')
+  const [slowNavigation, setSlowNavigation] = useState(false)
+  useEffect(() => {
+    if (!pendingPath) return
+    const timer = window.setTimeout(() => setSlowNavigation(true), 10_000)
+    return () => window.clearTimeout(timer)
+  }, [pendingPath])
+
+  function openAuthenticatedPage(path: string) {
+    router.replace(path)
+    setPendingPath(path)
+  }
 
   // Reaching the sign-in page (expired session included) re-arms the logo
   // intro for the next sign-in.
@@ -188,6 +215,9 @@ function LoginForm() {
   }
 
   async function signIn() {
+    // Preserve browser autofill and edits made before hydration.
+    const email = emailInput.current?.value ?? ''
+    const password = passwordInput.current?.value ?? ''
     // A member ID (QOU-S48203917) is resolved and signed in on the server;
     // anything else is an email, signed in directly.
     if (isMemberCode(email)) {
@@ -226,7 +256,7 @@ function LoginForm() {
         role = profile?.role as Role | undefined
       }
       if (data.user.app_metadata?.must_change_password === true) {
-        router.replace('/change-password')
+        openAuthenticatedPage('/change-password')
         return
       }
       if (role) {
@@ -242,7 +272,7 @@ function LoginForm() {
             (role === 'super_admin' || claims.tenant_id) && destination) {
           setIntro(<BrandIntro accountId={data.user.id} loginName={startLoginProfile(data.user.id)} />)
         }
-        router.replace(destination)
+        openAuthenticatedPage(destination)
         return
       }
       setError(t('errors.auth_callback_failed'))
@@ -290,8 +320,8 @@ function LoginForm() {
                   inputMode="email"
                   autoCapitalize="none"
                   autoComplete="username"
-                  value={email}
-                  onChange={e => setEmail(e.target.value)}
+                  ref={emailInput}
+                  defaultValue={prefillEmail}
                   required
                   dir="ltr"
                   className={INPUT}
@@ -308,8 +338,7 @@ function LoginForm() {
                     id="login-password"
                     type={showPassword ? 'text' : 'password'}
                     autoComplete="current-password"
-                    value={password}
-                    onChange={e => setPassword(e.target.value)}
+                    ref={passwordInput}
                     onKeyUp={e => setCapsLock(e.getModifierState('CapsLock'))}
                     onKeyDown={e => setCapsLock(e.getModifierState('CapsLock'))}
                     onBlur={() => setCapsLock(false)}
@@ -339,8 +368,13 @@ function LoginForm() {
                 className="w-full inline-flex items-center justify-center gap-2 py-3 px-4 bg-blue-600 hover:bg-blue-500 disabled:cursor-wait text-on-accent font-semibold rounded-xl transition-colors shadow-lg shadow-blue-600/25"
               >
                 {loading && <span aria-hidden="true" className="w-4 h-4 rounded-full border-2 border-current border-t-transparent animate-spin" />}
-                {loading ? t('submitLoading') : t('submit')}
+                {loading ? (pendingPath ? t('openingPage') : t('submitLoading')) : t('submit')}
               </button>
+              {pendingPath && slowNavigation && (
+                <p role="status" className="text-center text-sm">
+                  <a className="underline" href={pendingPath}>{t('retryNavigation')}</a>
+                </p>
+              )}
             </form>
 
             {googleSignInEnabled() && (<>
@@ -366,7 +400,7 @@ function LoginForm() {
         </div>
 
         <div className="relative">
-          <Link href="/" className="text-slate-400 hover:text-white text-sm transition-colors">{t('backHome')}</Link>
+          <Link href="/" prefetch={false} className="text-slate-400 hover:text-white text-sm transition-colors">{t('backHome')}</Link>
         </div>
       </main>
 

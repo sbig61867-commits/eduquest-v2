@@ -34,6 +34,24 @@ describe('InvitationsClient — direct student account', () => {
   })
   afterEach(() => vi.unstubAllGlobals())
 
+  it('renders the owner stream without chaining on React Flight then or refetching page one', async () => {
+    // Flight calls the handlers but its then() returns undefined.
+    const initialPage = {
+      then(resolve: (data: unknown) => void) {
+        queueMicrotask(() => resolve({
+          invitations: [{ id: 'a', email: 'invite@example.org', role: 'teacher', status: 'pending', expires_at: '2099-01-01' }],
+          seats: null, hasMore: true,
+        }))
+      },
+    } as unknown as Promise<import('@/lib/data/owner-invitations').OwnerPage>
+    render(<InvitationsClient callerRole="super_admin" initialPage={initialPage} tenants={[]} groups={[]} />)
+    expect(await screen.findByText('invite@example.org')).toBeTruthy()
+    expect(fetchMock).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: arMessages.common.pagination.next }))
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/invitations?ownerPage=2'))
+    expect(await screen.findByText(inv.empty)).toBeTruthy()
+  })
+
   async function openAccountForm(callerRole: 'teacher' | 'university_admin') {
     render(<InvitationsClient callerRole={callerRole} tenants={[]} groups={[{ id: 'g1', name: 'المجموعة أ' }]} />)
     await waitFor(() => expect(fetchMock).toHaveBeenCalled())

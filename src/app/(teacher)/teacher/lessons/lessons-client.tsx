@@ -8,7 +8,7 @@ import { Modal } from '@/components/ui/modal'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { toast } from '@/components/ui/toast'
-import { Plus, BookOpen, Sparkles, Pencil, Trash2, ExternalLink, PenLine, Upload } from 'lucide-react'
+import { BookOpenText, Plus, BookOpen, Sparkles, Pencil, Trash2, ExternalLink, PenLine, Upload } from 'lucide-react'
 import { formatDate } from '@/lib/utils'
 import { AiQuota } from '@/components/shared/ai-quota'
 import { useTranslations, useLocale } from 'next-intl'
@@ -184,7 +184,7 @@ export function LessonsClient({ initialLessons, groups, pagination }: Props) {
         </div>
       )}
 
-      <Modal open={showModal} onClose={() => setShowModal(false)} title={editing ? t('lessons.modal.editTitle') : t('lessons.modal.createTitle')} size="xl">
+      <Modal icon={<BookOpenText size={21} />} open={showModal} onClose={() => setShowModal(false)} title={editing ? t('lessons.modal.editTitle') : t('lessons.modal.createTitle')} size="xl">
         <div className="space-y-5">
           {!editing && (
             <div className="grid grid-cols-3 gap-2">

@@ -1,0 +1,255 @@
+/* Signed-in workspace. The two brand ramps stay independent of public pages. */
+:root {
+  --desk-navy: #0c2341;
+  --desk-mid: #194870;
+  --desk-blue: #286292;
+  --desk-gold: #e6c684;
+  --desk-light: #f5f9ff;
+  --desk-secondary: #cee1f5;
+  --desk-edge: #ffffff29;
+  --desk-wash: #112640;
+}
+:root[data-eq-theme="light"] { --desk-wash: #e4eef8; }
+.academic-shell {
+  background: linear-gradient(135deg,var(--desk-wash),var(--eq-canvas) 80%);
+  min-height:100dvh;
+  color:var(--eq-fg);
+}
+.academic-shell > main { max-width: 96rem; margin-inline:auto; }
+.academic-nav {
+  --eq-fg:var(--desk-light);
+  --eq-fg-2:var(--desk-secondary);
+  --eq-fg-3:var(--desk-secondary);
+  --eq-accent:var(--desk-gold);
+  --eq-line:var(--desk-edge);
+  --eq-elevated:var(--desk-edge);
+  --eq-danger:#ffbcbc;
+  background:linear-gradient(165deg,var(--desk-mid),var(--desk-navy) 65%);
+  color:var(--desk-light);
+  border-color:var(--desk-edge);
+}
+.academic-nav nav a {min-height:2.75rem}
+.academic-nav nav a[aria-current] {background:var(--desk-edge);color:var(--desk-light);box-shadow:inset 0 0 0 1px var(--desk-edge)}
+.academic-nav nav a[aria-current] svg {color:var(--desk-gold)}
+.academic-head {background:var(--eq-surface);box-shadow:0 3px 14px #071f4008}
+.academic-dashboard > div:first-child {
+  padding:clamp(1.2rem,3vw,2rem);
+  background:linear-gradient(115deg,var(--desk-blue),var(--desk-mid) 55%,var(--desk-navy));
+  border-radius:1rem;
+  border-inline-start:4px solid var(--desk-gold);
+}
+.academic-dashboard > div:first-child h2 {color:var(--desk-light);line-height:1.45}
+.academic-dashboard > div:first-child p {color:var(--desk-secondary)}
+.academic-center > div:first-child nav {background:var(--eq-surface);display:flex;flex-wrap:wrap}
+.academic-dashboard .grid > :is(div,a).border,.academic-dashboard > div.bg-slate-900,.academic-dialog {
+  border-color:var(--eq-line);
+  box-shadow:0 5px 18px #112f500a;
+}
+.academic-dashboard .grid > :is(div,a).border {background:linear-gradient(140deg,var(--eq-surface) 48%,var(--desk-wash))}
+.academic-dashboard .grid > a.border:hover {border-color:var(--eq-accent)}
+.academic-dashboard h3 {color:var(--eq-fg)}
+.academic-dashboard .grid p.font-bold {font-variant-numeric:tabular-nums}
+.academic-super-admin > .grid > a:nth-child(-n+2):has(.font-bold) {border-block-start:3px solid var(--eq-accent)}
+.academic-admin > .grid > a.border {border-inline-start:3px solid var(--eq-accent)}
+.academic-button.bg-blue-600 {background:linear-gradient(110deg,var(--desk-mid),var(--desk-blue));color:var(--desk-light)}
+.academic-button.bg-blue-600:hover {filter:brightness(1.1)}
+.academic-dialog > div:first-child {background:linear-gradient(115deg,var(--desk-mid),var(--desk-navy));border-start-start-radius:inherit;border-start-end-radius:inherit}
+.desk-week{background:var(--eq-surface);border:1px solid var(--eq-line);border-radius:1rem;padding:1rem}
+.desk-week header,.desk-slot{display:flex;align-items:center;justify-content:space-between;gap:.75rem;flex-wrap:wrap}
+.desk-week header a{color:var(--eq-accent)}
+.desk-days{display:grid;grid-template-columns:repeat(7,1fr);gap:.4rem;margin-block:.85rem}
+.desk-days button{padding:.65rem .1rem;background:var(--eq-elevated);border-radius:.6rem;color:var(--eq-fg-2)}
+.desk-days button[aria-pressed=true]{background:var(--desk-mid);color:var(--desk-light)}
+.desk-days b{display:block;font-size:1.15rem}
+.desk-slot{padding:.65rem;border-block-start:1px solid var(--eq-line)}
+.desk-score{width:100%;height:.45rem;accent-color:var(--eq-accent)}
+@media(max-width:640px){
+ .desk-days{grid-template-columns:repeat(4,1fr)}
+ .academic-button,.academic-head button,.academic-nav button{min-height:2.75rem}
+ .academic-dashboard > div:first-child{padding:1rem}
+ .academic-dashboard > .grid.grid-cols-1.sm\:grid-cols-2{grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem}
+ .academic-dashboard > .grid.sm\:grid-cols-2 > .border{padding:.8rem;overflow-wrap:anywhere}
+ .academic-dashboard > .grid.sm\:grid-cols-2 > .border > div{flex-wrap:wrap;gap:.4rem}
+}
+
+/* Keep the native scroll target without a white track or arrow buttons. */
+.academic-nav nav {
+  --rail: transparent;
+  scrollbar-width: thin;
+  scrollbar-color: var(--rail) transparent;
+  overscroll-behavior-y: contain;
+}
+.academic-nav nav:is(:hover,:focus-within) {
+  --rail: color-mix(in srgb,var(--desk-secondary) 45%,transparent);
+}
+@supports selector(::-webkit-scrollbar) {
+  .academic-nav nav {scrollbar-width:auto;scrollbar-color:auto}
+  .academic-nav nav::-webkit-scrollbar {width:5px;background:transparent}
+  .academic-nav nav::-webkit-scrollbar-button {display:none;height:0}
+  .academic-nav nav::-webkit-scrollbar-thumb {background:var(--rail);border-radius:1rem}
+}
+@media (forced-colors:active) {
+  .academic-nav nav {scrollbar-color:auto;--rail:CanvasText}
+}
+
+.academic-dialog > div:first-child {gap:1rem;padding:1rem 1.25rem}
+.academic-dialog > div:first-child h3 {
+  display:flex;align-items:center;gap:.75rem;overflow-wrap:anywhere;
+  color:var(--desk-light);line-height:1.45;
+}
+.academic-dialog > div:first-child h3 > span,.academic-dialog > div:first-child button {
+  display:grid;place-items:center;flex:none;width:2.5rem;height:2.5rem;
+  border-radius:.8rem;background:var(--desk-edge);color:var(--desk-gold);
+}
+.academic-dialog > div:first-child button {background:transparent;color:var(--desk-secondary)}
+.academic-dialog > div:first-child button:hover {background:var(--desk-edge);color:var(--desk-light)}
+.academic-dialog {overflow-wrap:anywhere}
+.academic-dialog form :is(select,textarea,input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=color])) {
+  border-radius:.7rem;min-height:2.75rem;
+}
+.academic-dialog form :is(input,textarea,select):focus-visible {
+  outline:2px solid var(--eq-accent);outline-offset:2px;
+}
+.institution-workspace > div:first-child {
+  display:flex;gap:1rem;flex-wrap:wrap;padding:1.25rem;
+  background:linear-gradient(115deg,var(--eq-surface),var(--desk-wash));
+  border:1px solid var(--eq-line);border-inline-start:4px solid var(--desk-gold);border-radius:1rem;
+}
+.institution-card {
+  min-width:0;display:flex;flex-direction:column;overflow-wrap:anywhere;
+  background:linear-gradient(175deg,var(--desk-wash),var(--eq-surface) 8rem);
+  container-type:inline-size;
+}
+.institution-card select {max-width:100%}
+.institution-actions {margin-top:auto;display:grid;gap:.55rem;grid-template-columns:repeat(2,minmax(0,1fr))}
+.institution-actions > :first-child,.institution-actions > div {grid-column:1/-1}
+.institution-actions > div {border-top:1px solid var(--eq-line);padding-top:.6rem;margin-top:.3rem}
+.institution-actions button {min-height:2.65rem;white-space:normal;text-wrap:balance}
+.institution-actions button svg {flex-shrink:0}
+@container (width < 19rem) {
+  .institution-actions {grid-template-columns:minmax(0,1fr)}
+}
+.institution-workspace .academic-dialog label:has(input[type=checkbox]) {
+  padding:.85rem;background:var(--desk-wash);border-radius:.7rem;cursor:pointer;
+  accent-color:var(--eq-accent);
+}
+.institution-workspace .academic-dialog form > div:last-child:has(button[type=submit]) {
+  padding-top:1rem;border-top:1px solid var(--eq-line);flex-wrap:wrap;
+}
+.institution-workspace .academic-dialog form button {min-height:2.75rem;white-space:normal}
+@media(max-width:32rem) {
+  .academic-dialog > div {padding:1rem}
+  .institution-workspace > div:first-child > button {width:100%}
+  .institution-workspace .academic-dialog form > div:last-child:has(button[type=submit]) {flex-direction:column-reverse}
+}
+
+.academic-confirm {
+  max-height:calc(100dvh - 2rem);overflow-y:auto;overscroll-behavior:contain;
+  overflow-wrap:anywhere;background:linear-gradient(155deg,var(--desk-wash),var(--eq-surface) 60%);
+}
+.academic-confirm > div:last-child {border-top:1px solid var(--eq-line);padding-top:1rem;flex-wrap:wrap}
+.academic-confirm button {min-height:2.75rem;flex:1 1 auto}
+.academic-confirm > div:first-child p {color:var(--eq-fg);font-size:1rem}
+
+.academic-overlay {scrollbar-width:thin;scrollbar-color:var(--desk-secondary) var(--desk-navy)}
+.academic-dialog > div:last-child {min-width:0}
+.academic-dialog :is(select,textarea,input) {max-width:100%}
+.academic-dialog :is(select,textarea,input):focus-visible {outline:2px solid var(--eq-accent);outline-offset:2px}
+.academic-dialog :is(select,input[type=email],input[type=password]) {min-height:2.75rem}
+.academic-dialog :is(form,div.space-y-4,div.space-y-5) > .flex:last-child:has(> button.academic-button + button.academic-button) {
+  flex-wrap:wrap;gap:.75rem;border-top:1px solid var(--eq-line);padding-top:1rem;
+}
+.academic-dialog .academic-button {white-space:normal;overflow-wrap:anywhere}
+.account-scope,.usage-limits > p:first-child {
+  border:1px solid var(--eq-line);border-radius:.85rem;background:var(--desk-wash);padding:.9rem;
+}
+.account-scope {display:grid;gap:.8rem}
+.account-scope > div {min-width:0}
+.usage-limits > p:first-child {border-inline-start:3px solid var(--desk-gold);color:var(--eq-fg)}
+.usage-limits fieldset label {
+  display:flex;gap:.65rem;align-items:center;cursor:pointer;
+  padding:.7rem;border:1px solid var(--eq-line);border-radius:.75rem;
+}
+.usage-limits fieldset label:has(:checked) {background:var(--desk-wash);border-color:var(--eq-accent)}
+.feature-row {background:linear-gradient(125deg,var(--eq-surface),var(--desk-wash));overflow-wrap:anywhere}
+.feature-row > :first-child {min-width:0}
+.feature-row > :last-child {flex-shrink:0}
+@media(max-width:32rem) {
+  .academic-dialog :is(form,div.space-y-4,div.space-y-5) > .flex:last-child:has(> button.academic-button + button.academic-button) > button {
+    min-height:2.75rem;flex:1 1 7rem;
+  }
+  .feature-row {padding:1rem;gap:.65rem}
+  .feature-row:has(> div:last-child button) {flex-wrap:wrap}
+  .usage-limits fieldset {min-width:0}
+}
+
+.student-feedback .rating-scale {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.25rem}
+.student-feedback .rating-scale button {
+  display:grid;place-items:center;border-radius:.75rem;background:var(--desk-wash);
+  border:1px solid var(--eq-line);
+}
+.student-feedback .rating-scale button:is(:hover,[aria-pressed=true]) {border-color:var(--eq-accent)}
+.student-feedback button,.student-feedback input {min-height:2.75rem}
+.student-feedback button[aria-pressed] {flex:1}
+
+/* Shared internal pages: apply the workspace treatment to list, settings,
+   records and report routes without changing their data or action markup. */
+.academic-shell > main {min-width:0}
+.academic-shell > main > :where(div,section,article) {min-width:0}
+.academic-shell > main h1 {letter-spacing:-.015em;line-height:1.35}
+.academic-shell > main h2 {line-height:1.4}
+.academic-shell .academic-button.bg-blue-600 {
+  background:linear-gradient(115deg,var(--desk-mid),var(--desk-blue));color:var(--desk-light);
+}
+.academic-shell .academic-button.bg-blue-600:hover {filter:brightness(1.08)}
+.academic-shell :is(input,select,textarea) {accent-color:var(--desk-mid)}
+.academic-shell :is(input,select,textarea):focus-visible {
+  outline:2px solid var(--eq-accent);outline-offset:2px;
+}
+.academic-shell main :is(table) {width:100%;border-collapse:separate;border-spacing:0}
+.academic-shell main :is(table thead) {background:linear-gradient(100deg,var(--desk-wash),var(--eq-surface))}
+.academic-shell main :is(table th) {
+  color:var(--eq-fg-2);font-size:.75rem;font-weight:600;letter-spacing:.025em;
+  border-block-end:1px solid var(--eq-line);white-space:nowrap;
+}
+.academic-shell main :is(table td) {border-block-end:1px solid var(--eq-line)}
+.academic-shell main :is(table tbody tr:last-child td) {border-block-end:0}
+.academic-shell main :is(table tbody tr:hover) {background:color-mix(in srgb,var(--desk-wash) 55%,transparent)}
+.academic-shell main :is(table td,table th) {vertical-align:middle}
+.academic-shell main :is([class*="overflow-x-auto"]):has(> table) {
+  max-width:100%;border-color:var(--eq-line);overscroll-behavior-inline:contain;
+  scrollbar-width:thin;scrollbar-color:var(--desk-secondary) transparent;
+}
+.academic-shell main :is(a,button):focus-visible {outline:2px solid var(--eq-accent);outline-offset:2px}
+
+/* Distinct work patterns by role, sharing the same navy, gold and theme tokens. */
+.academic-page-owner .institution-actions {border-color:var(--eq-line)}
+.academic-page-owner .institution-card {border-color:var(--eq-line)}
+.academic-page-institution > div:nth-child(2) {border-block-end:1px solid var(--eq-line);padding-block-end:.75rem}
+.academic-page-institution > div:nth-child(2) button[aria-pressed=true] {background:linear-gradient(115deg,var(--desk-mid),var(--desk-blue));color:var(--desk-light)}
+.academic-page-center > div[class*="overflow-x-auto"] {border-color:var(--eq-line);border-block-start:2px solid var(--desk-gold)}
+.academic-page-center table tbody tr {transition:background-color .12s ease}
+.academic-page-teacher > div:first-child {padding-block-end:.85rem;border-block-end:1px solid var(--eq-line)}
+.academic-page-student-courses .student-course-grid {align-items:stretch;gap:1rem}
+.academic-page-student-courses .student-course {
+  min-width:0;border-color:var(--eq-line);background:linear-gradient(150deg,var(--eq-surface),var(--desk-wash));
+  box-shadow:0 4px 16px #112f5008;
+}
+.academic-page-student-courses .student-course > h3 {overflow-wrap:anywhere;line-height:1.45}
+.academic-page-student-courses .student-course :is(p,span) {overflow-wrap:anywhere}
+.academic-page-student-courses .student-course > button {margin-block-start:auto;min-height:2.75rem}
+.academic-page-student-courses .student-course-mark {background:color-mix(in srgb,var(--desk-mid) 18%,var(--eq-surface));color:var(--desk-mid)}
+.academic-page-student-courses .student-course-level {background:var(--desk-wash);color:var(--eq-fg-2)}
+.academic-page-student-courses .student-course-progress-track {background:var(--desk-wash)}
+.academic-page-student-courses .student-course-progress-fill {background:linear-gradient(90deg,var(--desk-mid),var(--desk-gold))}
+
+/* Arabic and narrow screens keep controls reachable and rows readable. */
+@media(max-width:40rem) {
+  .academic-shell main :is(table th,table td) {padding-inline:.75rem}
+  .academic-shell main :is([class*="overflow-x-auto"]:has(table)) table {min-width:38rem}
+  .academic-page-owner .institution-actions {grid-template-columns:minmax(0,1fr)}
+  .academic-page-student-courses .student-course-grid {grid-template-columns:minmax(0,1fr)}
+}
+@media(prefers-reduced-motion:reduce) {
+  .academic-shell main :is(a,button) {transition-duration:.01ms}
+}

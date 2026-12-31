@@ -1,3 +1,4 @@
+import { StudentWeek } from '@/components/student/student-week'
 export const dynamic = 'force-dynamic'
 
 import { loadRecentStudentLessons } from '@/lib/data/student-lessons'
@@ -61,15 +62,15 @@ export default async function StudentDashboard() {
   } = await loadSummary()
 
   const cards = [
-    { label: t('statLessons'), value: lessonCount ?? 0, icon: BookOpen, color: 'text-blue-400', bg: 'bg-blue-500/10' },
-    { label: t('statUpcoming'), value: exams ?? 0, icon: ClipboardList, color: 'text-violet-400', bg: 'bg-violet-500/10' },
-    { label: t('statTaken'), value: submissions ?? 0, icon: BarChart2, color: 'text-emerald-400', bg: 'bg-emerald-500/10' },
-    { label: t('statNotifications'), value: '0', icon: Bell, color: 'text-amber-400', bg: 'bg-amber-500/10' },
+    { href: '/student/lessons', label: t('statLessons'), value: lessonCount ?? 0, icon: BookOpen, color: 'text-blue-400', bg: 'bg-blue-500/10' },
+    { href: '/student/exams', label: t('statUpcoming'), value: exams ?? 0, icon: ClipboardList, color: 'text-violet-400', bg: 'bg-violet-500/10' },
+    { href: '/student/grades', label: t('statTaken'), value: submissions ?? 0, icon: BarChart2, color: 'text-emerald-400', bg: 'bg-emerald-500/10' },
+    { href: '/student/notifications', label: t('statNotifications'), value: null, icon: Bell, color: 'text-amber-400', bg: 'bg-amber-500/10' },
   ]
 
 
   return (
-    <div className="space-y-6">
+    <div className="academic-dashboard academic-student space-y-6">
       <div>
         <h2 className="text-2xl font-bold text-white">{t('title')}</h2>
         <p className="text-slate-400 mt-1">{t('subtitle')}</p>
@@ -84,18 +85,20 @@ export default async function StudentDashboard() {
         {cards.map((card) => {
           const Icon = card.icon
           return (
-            <div key={card.label} className="bg-slate-900 border border-slate-800 rounded-xl p-5">
+            <Link href={card.href} prefetch={false} key={card.label} className="bg-slate-900 border border-slate-800 rounded-xl p-5">
               <div className="flex items-center justify-between mb-4">
                 <p className="text-slate-400 text-sm">{card.label}</p>
                 <div className={`p-2 rounded-lg ${card.bg}`}>
                   <Icon className={`w-5 h-5 ${card.color}`} />
                 </div>
               </div>
-              <p className="text-3xl font-bold text-white">{card.value}</p>
-            </div>
+              <p className="text-3xl font-bold text-white">{card.value ?? <span aria-hidden>{locale === 'ar' ? '←' : '→'}</span>}</p>
+            </Link>
           )
         })}
       </div>
+
+      <StudentWeek key={user?.id} />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div className="bg-slate-900 border border-slate-800 rounded-xl p-5">
@@ -127,9 +130,12 @@ export default async function StudentDashboard() {
           ) : (
             <ul className="space-y-3">
               {gradeList.map(g => (
-                <li key={g.id} className="flex items-center justify-between gap-3">
-                  <p className="text-white text-sm font-medium truncate">{g.title ?? 'Exam'}</p>
+                <li key={g.id} className="flex flex-wrap items-center justify-between gap-3">
+                  <p className="text-white text-sm font-medium truncate">{g.title ?? t('myGrades')}</p>
                   <span className="text-emerald-400 text-sm font-semibold shrink-0">{g.score}{g.max_score != null ? `/${g.max_score}` : ''}</span>
+                  {g.max_score != null && g.max_score > 0 && (
+                    <progress className="desk-score" aria-label={g.title ?? t('myGrades')} value={g.score} max={g.max_score} />
+                  )}
                 </li>
               ))}
             </ul>

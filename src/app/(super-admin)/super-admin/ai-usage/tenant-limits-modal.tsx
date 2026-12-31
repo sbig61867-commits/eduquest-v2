@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { createClient } from '@/lib/supabase/client'
+import { Gauge } from 'lucide-react'
 import { Modal } from '@/components/ui/modal'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -62,8 +63,8 @@ export function TenantLimitsModal({ tenant, fmt, onClose }: {
   }
 
   return (
-    <Modal open onClose={onClose} title={t('title', { name: tenant.tenant_name })}>
-      <div className="p-5 space-y-4">
+    <Modal icon={<Gauge size={21} />} open onClose={onClose} title={t('title', { name: tenant.tenant_name })}>
+      <div className="usage-limits space-y-4">
         <p className="text-slate-400 text-sm">
           {t('usage', { requests: fmt.int(tenant.month_requests), tokens: fmt.int(tenant.month_tokens) })}
         </p>

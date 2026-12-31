@@ -16,7 +16,7 @@ export default async function SuperAdminLayout({ children }: { children: React.R
       <AuthProvider>
       <div className="min-h-screen bg-slate-950">
         <Sidebar nav={nav} title={t('sidebarTitle')} />
-        <ContentShell>
+        <ContentShell role="owner">
           <Header nav={nav} />
           <main className="p-4 lg:p-6">{children}</main>
         </ContentShell>

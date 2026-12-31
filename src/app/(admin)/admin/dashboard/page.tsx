@@ -1,3 +1,4 @@
+import Link from 'next/link'
 export const dynamic = 'force-dynamic'
 
 import { createClient, getAuthUser } from '@/lib/supabase/server'
@@ -50,14 +51,14 @@ export default async function AdminDashboard() {
   const activity = recent.rows
 
   const cards = [
-    { label: t('cards.teachers'), value: stats.teachers, icon: GraduationCap, color: 'text-blue-400', bg: 'bg-blue-500/10' },
-    { label: t('cards.students'), value: stats.students, icon: Users, color: 'text-emerald-400', bg: 'bg-emerald-500/10' },
-    { label: t('cards.lessons'), value: stats.lessons, icon: BookOpen, color: 'text-violet-400', bg: 'bg-violet-500/10' },
-    { label: t('cards.exams'), value: stats.exams, icon: ClipboardList, color: 'text-amber-400', bg: 'bg-amber-500/10' },
+    { href: '/admin/teachers', label: t('cards.teachers'), value: stats.teachers, icon: GraduationCap, color: 'text-blue-400', bg: 'bg-blue-500/10' },
+    { href: '/admin/students', label: t('cards.students'), value: stats.students, icon: Users, color: 'text-emerald-400', bg: 'bg-emerald-500/10' },
+    { href: '/admin/lessons', label: t('cards.lessons'), value: stats.lessons, icon: BookOpen, color: 'text-violet-400', bg: 'bg-violet-500/10' },
+    { href: '/admin/exams', label: t('cards.exams'), value: stats.exams, icon: ClipboardList, color: 'text-amber-400', bg: 'bg-amber-500/10' },
   ]
 
   return (
-    <div className="space-y-6">
+    <div className="academic-dashboard academic-admin space-y-6">
       <div>
         <h2 className="text-2xl font-bold text-white">{t('title', { institution: terms.institution })}</h2>
         <p className="text-slate-400 mt-1">{t('subtitle')}</p>
@@ -67,7 +68,7 @@ export default async function AdminDashboard() {
         {cards.map((card) => {
           const Icon = card.icon
           return (
-            <div key={card.label} className="bg-slate-900 border border-slate-800 rounded-xl p-5">
+            <Link href={card.href} prefetch={false} key={card.label} className="bg-slate-900 border border-slate-800 rounded-xl p-5">
               <div className="flex items-center justify-between mb-4">
                 <p className="text-slate-400 text-sm">{card.label}</p>
                 <div className={`p-2 rounded-lg ${card.bg}`}>
@@ -75,7 +76,7 @@ export default async function AdminDashboard() {
                 </div>
               </div>
               <p className="text-3xl font-bold text-white">{card.value}</p>
-            </div>
+            </Link>
           )
         })}
       </div>

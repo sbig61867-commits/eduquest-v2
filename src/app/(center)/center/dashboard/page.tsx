@@ -147,7 +147,7 @@ export default async function CenterDashboard({ searchParams }: { searchParams: 
     .slice(0, 8)
 
   return (
-    <div className="space-y-6">
+    <div className="academic-dashboard academic-center space-y-6">
       <div className="flex items-end justify-between gap-3 flex-wrap">
         <div>
           <h2 className="text-2xl font-bold text-white">{t('title')}</h2>

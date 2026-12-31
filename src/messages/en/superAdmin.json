@@ -20,8 +20,10 @@
     "cards": {
       "tenants": "Total institutions",
       "users": "Total users",
-      "features": "Enabled features",
-      "auditToday": "Audit events today"
+      "features": "Platform features",
+      "auditToday": "Audit log",
+      "manageFeatures": "Manage features",
+      "comingSoon": "Coming soon"
     },
     "recentTenants": "Newest institutions",
     "noTenants": "No institutions yet. Create the first one.",
